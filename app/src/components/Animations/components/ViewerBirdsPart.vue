@@ -219,7 +219,6 @@ onMounted(() => {
     mixer = new THREE.AnimationMixer(animatedModel);
     mixer.timeScale = 0.7;//1.0; //0.2;
 
-    console.log(clips);
     if (clips[0] !== undefined){
       action = mixer.clipAction(clips[0]);
       action.time = 0;
