@@ -45,6 +45,8 @@ export default function usePivotRotation(domElement: HTMLBaseElement) {
       pivot.rotation.y = maxLimit;
     }
 
+    // console.log(pivot.rotation.y);
+
     onRotationCallback();
   });
 

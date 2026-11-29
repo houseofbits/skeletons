@@ -24,15 +24,18 @@ const props = defineProps({
   isVisible: { type: Boolean, default: true },
 });
 
+const IS_DEBUG = false
+
 const isRotationIconActive = ref(true);
 const originalBoneMaterialColor = 14997948;
 const container = ref(null);
 let render3d, mixer, cameraController;
 
 function logCamera() {
-  // console.log("Camera position: ", cameraController.camera.position);
-  // console.log("Camera target: ", cameraController.controls.target);
-  // console.log(render3d.camera);
+  if (IS_DEBUG) {
+    console.log("Camera position: ", cameraController.camera.position.x, ",", cameraController.camera.position.y, ",", cameraController.camera.position.z);
+    console.log("Camera target: ", cameraController.controls.target.x, ",", cameraController.controls.target.y, ",", cameraController.controls.target.z);
+  }
 }
 
 watch(
@@ -53,14 +56,21 @@ watch(() => props.isActive, (newVal) => {
 }, { immediate: true });
 
 onMounted(() => {
-  cameraController = useCameraController('turtle-camera', container.value, false);
+  cameraController = useCameraController('turtle-camera', container.value, IS_DEBUG);
   render3d = initRenderer3D();
+
+  render3d.registerRenderCallback((delta) => {
+    if (mixer) {
+      mixer.update(delta);
+    }
+  });
+
   if (props.isVisible) {
     render3d.startRendering(container.value, cameraController);
   }
 
-  cameraController.camera.position.set(-19.13895791474941, 5.897375353041317, 17.480325897246452);
-  cameraController.controls.target.set(-0.5377894660426883, 3.1000084719021634, -1.1412397384959674);
+  cameraController.camera.position.set(-37.27683617120948 , 11.564062971479556 , 49.7138877277662);
+  cameraController.controls.target.set( -1.929462305608601 , 9.28115381339881 , -2.752742986088798);
 
   cameraController.camera.fov = 25;
   cameraController.controls.update();
@@ -75,8 +85,8 @@ onMounted(() => {
   pivotRotation.setOnRotationCallback(() => {
     isRotationIconActive.value = false;
   }); 
-  pivotRotation.setEnabled(true);
-  pivotRotation.setLimits(-3.79, 2.046);
+  pivotRotation.setEnabled(!IS_DEBUG);
+  pivotRotation.setLimits(-1.86, 1.52);
   pivotRotation.pivot.add(model);
   render3d.scene.add(pivotRotation.pivot);
 
@@ -104,7 +114,7 @@ onMounted(() => {
   });
 
   const light = new THREE.AmbientLight(new THREE.Color(0.1, 0.1, 0.1));
-  light.intensity = 3;
+  light.intensity = 2;
   render3d.scene.add(light);
   // console.log(render3d.scene);
 
@@ -120,11 +130,7 @@ onMounted(() => {
     action.play();
   }
 
-  render3d.registerRenderCallback((delta) => {
-    if (mixer) {
-      mixer.update(delta);
-    }
-  });
+
 
   onBeforeUnmount(render3d.dispose);
 });

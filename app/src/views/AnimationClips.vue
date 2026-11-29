@@ -1,6 +1,6 @@
 <template>
   <template v-for="(comp, index) in comps" :key="index">
-    <component :is="comp" v-show="selectedCompIndex === index" :is-visible="selectedCompIndex === index" />
+    <component :is="comp" v-show="selectedCompIndex === index" :is-visible="selectedCompIndex === index" :is-active="selectedCompIndex === index"  />
   </template>
 
   <ul class="animation-list">

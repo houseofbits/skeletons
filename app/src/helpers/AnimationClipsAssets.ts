@@ -8,7 +8,7 @@ export default [
     ['birdsOwlScene', '/models/birds-owl-scene.glb'],
     ['birdsPenguinScene', '/models/birds-penguin-scene.glb'],
     ['birdsOstrichScene', '/models/birds-ostrich-scene.glb'],
-    ['owl', '/models/owl.glb'],
+    ['owl', '/models/owl-wings-animated.glb'],
     ['penguin', '/models/penguin.glb'],
     ['ostritch', '/models/ostritch-walk.glb'],
 

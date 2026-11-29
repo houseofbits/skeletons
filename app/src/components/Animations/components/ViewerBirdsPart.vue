@@ -219,10 +219,13 @@ onMounted(() => {
     mixer = new THREE.AnimationMixer(animatedModel);
     mixer.timeScale = 0.7;//1.0; //0.2;
 
-    action = mixer.clipAction(clips[0]);
+    console.log(clips);
+    if (clips[0] !== undefined){
+      action = mixer.clipAction(clips[0]);
+      action.time = 0;
+      action.play();
+    }
 
-    action.time = 0;
-    action.play();
   }
 
   onBeforeUnmount(render3d.dispose);
