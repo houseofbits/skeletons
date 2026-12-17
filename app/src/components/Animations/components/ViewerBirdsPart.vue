@@ -6,7 +6,7 @@
 </template>
 
 <script setup>
-import { onMounted, onBeforeUnmount, ref, watch } from "vue";
+import { onMounted, onBeforeUnmount, ref, watch, reactive } from "vue";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import ScenePreloadService from "@src/services/ScenePreloadService";
@@ -23,79 +23,34 @@ const props = defineProps({
   isVisible: { type: Boolean, default: true },
   model: { type: String, reqquired: true },
   scene: { type: String, reqquired: true },
-  cameraPos: { type: Object, required: true },
-  cameraTarget: { type: Object, required: true },
   isPlaying: { type: Boolean, default: false },
+  cameraSettings: {
+    type: Object, required: false
+  },
+  isViewExpanded: {
+    type: Boolean, default: false
+  }
 });
 
 const emit = defineEmits(["pivot-rotation"]);
 
 const CAMERA_REPOS_ENABLED = false; // Set to true to enable camera repositioning and disable pivot rotation
 
+const FOCUS_CHANGE_INTERVAL = 8000;
+
+const currentCameraPos = reactive(new THREE.Vector3(0,0,0));
+const currentCameraTarget = reactive(new THREE.Vector3(0,0,0));
+
 const originalBoneMaterialColor = 14997948;
 const container = ref(null);
-let render3d, mixer, cameraController;
+let render3d, mixer, cameraController = null;
 let bodyMaterial = boneMaterial.clone();
 let isStopping = false;
 let action = null;
-
-let targetTimeScale = 0
-const MATERIAL_FADE_SPEED = 1.5 // timescale units per second
-const TIMESCALE_FADE_SPEED = 2.0 // timescale units per second
-
-let targetOpacity = 1;
-
-watch(
-  () => props.isPlaying,
-  (value) => {
-    targetOpacity = value ? 0.7 : 1
-
-    if (!action) return;
-    targetTimeScale = value ? 1 : 0
-  }
-);
-
-watch(
-  () => props.cameraPos,
-  (pos) => {
-    if (CAMERA_REPOS_ENABLED) {
-      return;
-    }
-
-    gsap.to(cameraController.camera.position, {
-      x: pos.x,
-      y: pos.y,
-      z: pos.z,
-      duration: 1,
-      ease: "power2.out",
-      onUpdate: () => {
-        cameraController.controls.update();
-      },
-    });
-  },
-  {deep: true}
-);
-
-watch(
-  () => props.cameraTarget,
-  (pos) => {
-    if (CAMERA_REPOS_ENABLED) {
-      return;
-    }
-
-    gsap.to(cameraController.controls.target, {
-      x: pos.x,
-      y: pos.y,
-      z: pos.z,
-      duration: 1,
-      ease: "power2.out",
-      onUpdate: () => {
-        cameraController.controls.update();
-      },
-    });
-  },
-  {deep: true}
-);
+let isFocused = false;
+let focusedInterval = null;
+let cameraPosTransition = null;
+let cameraTargetTransition = null;
 
 function logCamera() {
   if (CAMERA_REPOS_ENABLED) {
@@ -119,6 +74,40 @@ watch(
   () => props.isActive,
   (newVal) => {
 
+  },
+  { immediate: true }
+);
+
+watch(
+  () => props.isViewExpanded,
+  (isViewExpanded) => {
+      if (!props.cameraSettings) {
+        return;
+      }
+
+      let pos = props.cameraSettings.wide.position;
+      let target = props.cameraSettings.wide.target;
+      let duration = 2;
+
+      if (isViewExpanded) {
+        pos = props.cameraSettings.focused.position;
+        target = props.cameraSettings.focused.target;
+
+        if (!CAMERA_REPOS_ENABLED) {
+          scheduleFocusedAnimation();
+        }
+        isFocused = true;
+      } else {
+        pos = props.cameraSettings.icon.position;
+        target = props.cameraSettings.icon.target;
+
+        if (focusedInterval) {
+          clearInterval(focusedInterval);
+        }
+        isFocused = false;
+      }
+
+      transitionCamera(pos, target, duration);
   },
   { immediate: true }
 );
@@ -155,15 +144,26 @@ onMounted(() => {
     render3d.startRendering(container.value, cameraController);
   }
 
+
+       let pos = props.cameraSettings.wide.position;
+      let target = props.cameraSettings.wide.target;
+
+      if (props.isViewExpanded) {
+        pos = props.cameraSettings.wide.position;
+        target = props.cameraSettings.wide.target;
+      } else {
+        pos = props.cameraSettings.icon.position;
+        target = props.cameraSettings.icon.target;
+      }  
   cameraController.camera.position.set(
-    props.cameraPos.x,
-    props.cameraPos.y,
-    props.cameraPos.z
+    pos.x,
+    pos.y,
+    pos.z
   );
   cameraController.controls.target.set(
-    props.cameraTarget.x,
-    props.cameraTarget.y,
-    props.cameraTarget.z
+    target.x,
+    target.y,
+    target.z
   );
 
   cameraController.camera.fov = 25;
@@ -229,6 +229,60 @@ onMounted(() => {
 
   onBeforeUnmount(render3d.dispose);
 });
+
+function triggerFocusChange() {
+    isFocused = !isFocused;
+
+    let pos = props.cameraSettings.wide.position;
+    let target = props.cameraSettings.wide.target;
+
+    if (isFocused) {
+      pos = props.cameraSettings.focused.position;
+      target = props.cameraSettings.focused.target;
+    }
+
+    transitionCamera(pos, target, 4);
+}
+
+function scheduleFocusedAnimation() {  
+  if (focusedInterval) {
+    clearInterval(focusedInterval);
+  }
+
+  focusedInterval = setInterval(triggerFocusChange, FOCUS_CHANGE_INTERVAL);
+}
+
+function transitionCamera(camPosition, camTarget, duration) {
+  if (!cameraController) {
+    return;
+  }
+
+  cameraPosTransition?.kill();
+  cameraTargetTransition?.kill();
+
+  cameraPosTransition = gsap.to(cameraController.camera.position, {
+      x: camPosition.x,
+      y: camPosition.y,
+      z: camPosition.z,
+      duration: duration,
+      ease: "power2.out",
+      onUpdate: () => {
+        cameraController.controls.update();
+      },
+    });
+
+    cameraTargetTransition = gsap.to(cameraController.controls.target, {
+      x: camTarget.x,
+      y: camTarget.y,
+      z: camTarget.z,
+      duration: duration,
+      ease: "power2.out",
+      onUpdate: () => {
+        cameraController.controls.update();
+      },
+    });
+}
+
 </script>
 
 <style>
