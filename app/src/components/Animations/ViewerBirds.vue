@@ -15,8 +15,8 @@
       model="owl"
       scene="birdsOwlScene"
     >
-      <div class="foot-text-container">
-        <span class="foot-text">Pūce</span>
+      <div class="birds-text-container" :class="{active: activeIndex === 0}">
+        <span class="birds-text">Pūce</span>
       </div>
 
       <div
@@ -48,8 +48,8 @@
         }
       "
     >
-      <div class="foot-text-container">
-        <span class="foot-text">Pingvīns</span>
+      <div class="birds-text-container" :class="{active: activeIndex === 1}">
+        <span class="birds-text">Pingvīns</span>
       </div>
 
       <div
@@ -81,8 +81,8 @@
         }
       "
     >
-      <div class="foot-text-container">
-        <span class="foot-text">Strauss</span>
+      <div class="birds-text-container" :class="{active: activeIndex === 2}">
+        <span class="birds-text">Strauss</span>
       </div>
 
       <div
@@ -114,8 +114,11 @@ import { useCameraController } from "@src/composables/CameraController";
 import RotationIcon from "@src/components/RotationIcon.vue";
 import ViewerBirdsPart from "@src/components/Animations/components/ViewerBirdsPart.vue";
 import IconExpand from "@src/components/IconExpand.vue";
+import { useNavigationState } from "@src/composables/NavigationState";
 
 const { initRenderer3D } = useRenderer3D();
+
+const { setRotationIconActive } = useNavigationState();
 
 const props = defineProps({
   isActive: { type: Boolean, default: false },
@@ -254,9 +257,7 @@ const cameraSettingsOstritch = {
 watch(
   () => props.isActive,
   (newVal) => {
-    if (newVal) {
-
-    }
+    setRotationIconActive(newVal);
   },
   { immediate: true }
 );
@@ -322,7 +323,7 @@ onMounted(() => {
   transition: all 100ms ease-out;
 }
 
-.foot-text-container {
+.birds-text-container {
   position: absolute;
   height: 50px;
   width: 639px;
@@ -334,12 +335,13 @@ onMounted(() => {
   align-items: end;
 }
 
-.foot-text {
-  font-size: 43px;
+.birds-text {
+  font-size: 36px;
   font-weight: bold;
   color: rgba(255, 255, 255, 0.8);
-  margin-bottom: 40px;
-  margin-left: 40px;
+  margin-bottom: 20px;
+  margin-left: 20px;
+  transition: all 300ms ease-out;
 }
 
 .foot-subtext {
@@ -363,9 +365,19 @@ onMounted(() => {
   display:flex;
   align-items: end;
   justify-content: end;
+  pointer-events: none;
 }
 
 .expand-icon-visible {
   opacity: 1;
+  pointer-events: all;
+}
+
+.birds-text-container.active .birds-text {
+  font-size: 48px;
+  font-weight: bold;
+  color: rgba(255, 255, 255, 0.8);
+  margin-bottom: 40px;
+  margin-left: 40px;
 }
 </style>
