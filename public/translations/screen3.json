@@ -294,5 +294,17 @@
     "animation.foot.cat_subtext": {
         "lv": "Kaķis",
         "en": "Cat"
-    }      
+    },   
+    "animation.birds.owl": {
+        "lv": "Pūce",
+        "en": "Owl"
+    },
+    "animation.birds.penguin": {
+        "lv": "Pingvīns",
+        "en": "Penguin"
+    },
+    "animation.birds.ostrich": {
+        "lv": "Strauss",
+        "en": "Ostrich"
+    }                    
 }

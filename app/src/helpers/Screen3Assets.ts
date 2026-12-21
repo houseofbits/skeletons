@@ -24,5 +24,13 @@ export default [
     ['bearLegScene', '/models/bear-scene.glb'],
     ['bearLeg', '/models/bear-leg.glb'],    
     ['catLegScene', '/models/cat-scene.glb'],
-    ['catLeg', '/models/cat-foot.glb']    
+    ['catLeg', '/models/cat-foot.glb'],    
+
+    //Birds animation
+    ['birdsOwlScene', '/models/birds-owl-scene.glb'],
+    ['birdsPenguinScene', '/models/birds-penguin-scene.glb'],
+    ['birdsOstrichScene', '/models/birds-ostrich-scene.glb'],
+    ['owl', '/models/owl-wings-animated.glb'],
+    ['penguin', '/models/penguin-animation.glb'],
+    ['ostritch', '/models/ostritch-walk.glb']
 ] as const;

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="birds-animation-container">
     <viewer-birds-part
       class="viewer-bird"
       :class="{
@@ -16,7 +16,7 @@
       scene="birdsOwlScene"
     >
       <div class="birds-text-container" :class="{active: activeIndex === 0}">
-        <span class="birds-text">Pūce</span>
+        <span class="birds-text">{{ translate('animation.birds.owl') }}</span>
       </div>
 
       <div
@@ -49,7 +49,7 @@
       "
     >
       <div class="birds-text-container" :class="{active: activeIndex === 1}">
-        <span class="birds-text">Pingvīns</span>
+        <span class="birds-text">{{ translate('animation.birds.penguin') }}</span>
       </div>
 
       <div
@@ -82,7 +82,7 @@
       "
     >
       <div class="birds-text-container" :class="{active: activeIndex === 2}">
-        <span class="birds-text">Strauss</span>
+        <span class="birds-text">{{ translate('animation.birds.ostrich') }}</span>
       </div>
 
       <div
@@ -115,6 +115,7 @@ import RotationIcon from "@src/components/RotationIcon.vue";
 import ViewerBirdsPart from "@src/components/Animations/components/ViewerBirdsPart.vue";
 import IconExpand from "@src/components/IconExpand.vue";
 import { useNavigationState } from "@src/composables/NavigationState";
+import { translate } from "@src/composables/Language";
 
 const { initRenderer3D } = useRenderer3D();
 
@@ -294,7 +295,7 @@ onMounted(() => {
   position: absolute;
   top: 0;
   left: 639px;
-  width: 1278px;
+  width: 1279px;
   height: 1080px;
   display: block;
   z-index: 20;
@@ -379,5 +380,11 @@ onMounted(() => {
   color: rgba(255, 255, 255, 0.8);
   margin-bottom: 40px;
   margin-left: 40px;
+}
+
+.birds-animation-container {
+  width: 1920px;
+  height: 1080px;
+  background: #000;
 }
 </style>
