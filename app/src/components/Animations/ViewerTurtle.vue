@@ -16,7 +16,6 @@ import usePivotRotation from "@src/composables/PivotRotation";
 import { boneMaterial, boneHilightMaterial } from "@src/helpers/Materials";
 import gsap from "gsap";
 import PlayButton from "@src/components/PlayButton.vue";
-import { mx_bilerp_0 } from "three/src/nodes/materialx/lib/mx_noise.js";
 import { useCameraController } from "@src/composables/CameraController";
 import RotationIcon from "@src/components/RotationIcon.vue";
 

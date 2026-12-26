@@ -28,21 +28,21 @@ export default class TranslationsService {
 
     async loadTranslations(files: string[]) {
         this.translationFiles = files;
-        this.reloadTranslations();
+        await this.reloadTranslations();
     }
 
     async reloadTranslations() {
         const httpService = new HttpService();
         this.translations = {};
 
-        this.translationFiles.forEach(async (file) => {
+        await Promise.all(this.translationFiles.map(async (file) => {
             try {
                 const data = await httpService.get(file);
                 this.mergeTranslations(data);
             } catch (e: any) {
                 console.error("Error loading translations from " + file + ": " + e.message);
             }
-        });
+        }));
     }
 
     translate(key: string, language: Language): string {

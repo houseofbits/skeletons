@@ -1,11 +1,12 @@
-import { ref } from "vue";
+import { reactive, ref } from "vue";
 import TranslationsService, { Language } from "@src/services/TranslationsService";
 
 const selectedLanguage = ref<Language>(Language.LV);
-const translationService = new TranslationsService([
+// Reactive, so texts update when the translation files arrive.
+const translationService = reactive(new TranslationsService([
     Language.EN,
     Language.LV,
-], Language.LV);
+], Language.LV));
 
 export function useLanguage() {
     function selectLanguage(language: Language) {

@@ -38,8 +38,6 @@
 import gsap from "gsap";
 import { onMounted, onBeforeUnmount, ref, watch, reactive, computed } from "vue";
 import * as THREE from "three";
-import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import ScenePreloadService from "@src/services/ScenePreloadService";
 import { useRenderer3D } from "@src/composables/Renderer3D";
 import Sidebar from "@src/components/Sidebar.vue";
@@ -48,7 +46,6 @@ import { toScreenPosition } from "@src/utils/utils3d";
 import usePivotRotation from "@src/composables/PivotRotation";
 import { useNavigationState } from "@src/composables/NavigationState";
 import { useCameraController } from "@src/composables/CameraController";
-import RendererManager from "../services/RendererManager";
 import ActivePointInfo from "@src/components/ActivePointInfo.vue";
 import RotationIcon from "@src/components/RotationIcon.vue";
 import { useLanguage } from "@src/composables/Language";
@@ -130,17 +127,6 @@ watch(
   () => props.config,
   (config, prevConfig) => {
     resetHilightedBoneMeshesInstantFromConfig(prevConfig);
-  }
-);
-
-watch(
-  () => props.iconCameraConfigType,
-  (value) => {
-    if (props.isActive) {
-      return;
-    }
-
-    setIconCameraPosition();
   }
 );
 
@@ -256,29 +242,6 @@ watch(
     }
   }
 );
-
-function getActivePointText(i) {
-  return props.config.hilightedBones[i]?.text ?? "undefined";
-}
-
-function prepareActivePoints() {
-  activePointPositions.value = [];
-  if (props.config.hilightedBones.length === 0) {
-    return;
-  }
-
-  for (const activePoint of props.config.hilightedBones) {
-    const pointGroup = render3d.scene.getObjectByName(activePoint.name);
-    if (pointGroup) {
-      const point = toScreenPosition(
-        pointGroup,
-        render3d.camera,
-        render3d.renderer
-      );
-      activePointPositions.value.push(point);
-    }
-  }
-}
 
 function prepareMeshMaterials() {
   if (props.config.hilightedBones?.length > 0) {
