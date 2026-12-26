@@ -39,6 +39,7 @@ export default {
         },        
     ],
     animationComponent: ViewerBirds,
+    animationAssets: ['birdsOwlScene', 'birdsPenguinScene', 'birdsOstrichScene', 'owl', 'penguin', 'ostritch'],
     animationTitle: 'bird.ribs_animation_title',
     animationPlaceholderUrl: '/img/3_1_birds.png',
     activePoints: [

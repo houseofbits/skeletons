@@ -8,6 +8,7 @@ export function tweenColor(object: { material: { color: THREE.Color; }; }, hexCo
     const target = new THREE.Color(hexColor);
 
     gsap.to(object.material.color, {
+        overwrite: true,
         r: target.r,
         g: target.g,
         b: target.b,
@@ -18,12 +19,16 @@ export function tweenColor(object: { material: { color: THREE.Color; }; }, hexCo
     });
 }
 
+const cameraTweens = new WeakMap<OrbitControls, gsap.core.Tween>();
+
 export function transitionCamera(cameraControl: OrbitControls, toPos: THREE.Vector3, toTarget: THREE.Vector3, duration = 1.5, ease = "power2.inOut", onComplete: () => void = () => { }, onUpdate: () => void = () => { }) {
     const startPos = cameraControl.object.position.clone();
     const startTarget = cameraControl.target.clone();
     const s = { t: 0 };
 
-    gsap.to(s, {
+    // An earlier, longer transition would otherwise finish last and win.
+    cameraTweens.get(cameraControl)?.kill();
+    cameraTweens.set(cameraControl, gsap.to(s, {
         duration,
         t: 1,
         ease,
@@ -34,7 +39,7 @@ export function transitionCamera(cameraControl: OrbitControls, toPos: THREE.Vect
             cameraControl.update();            
         },
         onComplete: onComplete
-    });
+    }));
 }   
 
 export function transitionMaterial(material: THREE.MeshPhongMaterial, targetMaterial: THREE.MeshPhongMaterial, duration = 1, ease = "power2.inOut", properties: Object) {

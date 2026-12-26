@@ -6,6 +6,18 @@ Requires node version 22
     npm install
     npm run dev
 
+# Running as an exhibit
+
+The app loads everything into memory once, at startup. It retries downloads that fail and
+recovers from graphics resets by itself.
+
+It can't do that before the page itself has loaded. The script that starts the browser must
+wait until the server responds, for example:
+
+    until curl -sf -o /dev/null "$APP_URL"; do sleep 2; done
+
+Add `&perf=true` to the URL to show rendering statistics.
+
 ----
 ---
 # Models reference

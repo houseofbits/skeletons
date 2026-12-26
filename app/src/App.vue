@@ -1,5 +1,5 @@
 <template>
-  <div v-if="ScenePreloadService.ready.value" class="relative content-1080p">
+  <div v-if="ScenePreloadService.ready.value && areTranslationsReady" class="relative content-1080p">
     <!-- <RouterView />  -->
     <component v-if="currentComponent" :is="currentComponent" />
     <NavBar />
@@ -10,6 +10,9 @@
     </p>
 
     <p class="loader-progress">{{ ScenePreloadService.progress }}%</p>
+    <p v-if="ScenePreloadService.retrying.value" class="loader-progress loader-error">
+      Some files could not be loaded. Trying again...
+    </p>
 
     <div class="log-window" ref="terminal">
       <div v-for="(line, i) in ScenePreloadService.logs.value" :key="i">
@@ -49,7 +52,7 @@ import { useLanguage } from "@src/composables/Language";
 import { Language } from "@src/services/TranslationsService";
 import NavBar from "@src/components/NavBar.vue";
 import ScenePreloadService, {
-  type Models,
+  type ScreenAssets,
 } from "@src/services/ScenePreloadService";
 import pkg from "../../package.json";
 import { useNavigationState } from "@src/composables/NavigationState";
@@ -71,11 +74,12 @@ const { resetNavigationState } = useNavigationState();
 const language = useLanguage();
 const currentComponent = ref<Component | null>(null);
 const currentRouteName = ref<string | null>(null);
+const areTranslationsReady = ref(false);
 const terminal = ref<null | HTMLElement>(null);
 
 interface ViewDef {
   name: string;
-  assets: Models;
+  assets: ScreenAssets;
   view: Component;
 }
 
@@ -122,7 +126,7 @@ onMounted(async () => {
 
   const viewDef = getViewDef(window.location.href);
   currentRouteName.value = viewDef?.name ?? null;
-  const assets = viewDef?.assets ?? [];
+  const assets = viewDef?.assets ?? { critical: [], animations: [], background: [] };
   if (viewDef?.view) {
     currentComponent.value = markRaw(viewDef?.view);
   }
@@ -132,6 +136,7 @@ onMounted(async () => {
   TimeoutService.registerCallback((timeout: boolean) => {
     if (timeout) {
       resetNavigationState();
+      language.selectLanguage(Language.LV);
     }
   });
 
@@ -143,7 +148,7 @@ onMounted(async () => {
       "translations/screen3.json",
     ])
     .then(() => {
-      console.log("Translations loaded");
+      areTranslationsReady.value = true;
     })
     .catch((e: Error) => {
       console.error("Failed to load translations:", e.message);
@@ -184,6 +189,10 @@ watch(
   color: rgb(255, 255, 255);
   margin-left: 8px;
   margin-top: 8px;
+}
+
+.loader-error {
+  color: rgb(255, 120, 120);
 }
 
 .log-window {

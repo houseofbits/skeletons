@@ -4,6 +4,7 @@ export default function usePivotRotation(domElement: HTMLBaseElement) {
   const pivot = new THREE.Object3D();
   pivot.position.set(0, 0, 0);
   let dragging = false;
+  let draggingPointerId: number|null = null;
   let lastX = 0;
   let isEnabled: boolean = false;
   let enabledCallback: CallableFunction = () => true;
@@ -17,7 +18,11 @@ export default function usePivotRotation(domElement: HTMLBaseElement) {
 
       return;
     }
+    // Follow the first finger only, or the model jumps between them.
+    if (dragging) return;
+
     dragging = true;
+    draggingPointerId = e.pointerId;
     lastX = e.clientX;
   });
 
@@ -28,7 +33,7 @@ export default function usePivotRotation(domElement: HTMLBaseElement) {
       return;
     }
 
-    if (!dragging) return;
+    if (!dragging || e.pointerId !== draggingPointerId) return;
 
     const dx = e.clientX - lastX;
     lastX = e.clientX;
@@ -50,9 +55,15 @@ export default function usePivotRotation(domElement: HTMLBaseElement) {
     onRotationCallback();
   });
 
-  window.addEventListener("pointerup", () => {
-    dragging = false;
-  });
+  function stopDragging(e: PointerEvent) {
+    if (e.pointerId === draggingPointerId) {
+      dragging = false;
+      draggingPointerId = null;
+    }
+  }
+
+  window.addEventListener("pointerup", stopDragging);
+  window.addEventListener("pointercancel", stopDragging);
 
   function setEnabled(value: boolean) {
     isEnabled = value;

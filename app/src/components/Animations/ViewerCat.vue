@@ -271,6 +271,11 @@ onMounted(() => {
   onBeforeUnmount(render3d.dispose);
 
   initAnimation();
+
+  // Mounted after being opened, because the models were still loading.
+  if (props.isActive) {
+    playAnimation(true);
+  }
 });
 </script>
 

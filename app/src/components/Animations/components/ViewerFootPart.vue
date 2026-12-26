@@ -37,11 +37,13 @@ let render3d, mixer, cameraController;
 let darkMaterial = boneDarkMaterial.clone();
 let isStopping = false;
 let action = null;
+let hasRotated = false;
 
 let targetTimeScale = 0
 const MATERIAL_FADE_SPEED = 1.5 // timescale units per second
 const TIMESCALE_FADE_SPEED = 2.0 // timescale units per second
 const CAMERA_FOLLOW_SPEED = 4.0
+const MIN_VISIBLE_TIMESCALE = 0.001
 
 let targetOpacity = 1;
 
@@ -118,6 +120,14 @@ onMounted(() => {
       )
     }
 
+    // The animation is paused half of the time, and redrawing the shadows is most of the work.
+    const { shadowMap } = render3d.getRenderer();
+    shadowMap.autoUpdate = false;
+    if (hasRotated || targetTimeScale > 0 || action?.timeScale > MIN_VISIBLE_TIMESCALE) {
+      shadowMap.needsUpdate = true;
+      hasRotated = false;
+    }
+
     darkMaterial.opacity = THREE.MathUtils.damp(
       darkMaterial.opacity,
       targetOpacity,
@@ -152,6 +162,7 @@ onMounted(() => {
 
   const pivotRotation = usePivotRotation(container.value);
   pivotRotation.setOnRotationCallback(() => {
+    hasRotated = true;
     emit("pivot-rotation");
   });
   pivotRotation.setEnabled(!CAMERA_REPOS_ENABLED);

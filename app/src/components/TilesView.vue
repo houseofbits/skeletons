@@ -140,7 +140,7 @@ function getCameraConfig(index: number) {
 
 if (props.animate) {
   useTimeoutInterval(() => {
-    if (areNavTilesView()) {
+    if (props.isVisible && areNavTilesView()) {
       service.resolveTiles(updateTiles);
     }
   }, 4000);

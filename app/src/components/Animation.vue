@@ -1,8 +1,8 @@
 <template>
-    <div class="animation" :class="{ 'active': isAnimationActive }">
+    <div v-if="isLoaded" class="animation" :class="{ 'active': isAnimationActive }">
         <component :is="props.config.animationComponent" :is-active="isCurrentAnimationActive"
             :is-visible="isCurrentAnimationActive" v-bind="props.config.animationProps ?? {}" />
-        <img class="animation-placeholder-image" :class="{hidden: isCurrentAnimationActive}" :src="props.config.animationPlaceholderUrl ?? ''" />
+        <img class="animation-placeholder-image" :class="{hidden: isCurrentAnimationActive}" :src="assetUrl(props.config.animationPlaceholderUrl ?? '')" />
         <div class="overlay" @click="toggleActive">
             <div class="play-button" :class="{ 'active': isCurrentAnimationActive }">
                 <span class="icon" />
@@ -13,7 +13,9 @@
 
 <script setup lang="ts">
 import { useNavigationState } from "@src/composables/NavigationState";
+import ScenePreloadService from "@src/services/ScenePreloadService";
 import type Config from "@src/types/Config";
+import { assetUrl } from "@src/utils/assetUrl";
 import { computed } from "vue";
 
 const props = defineProps({
@@ -42,6 +44,9 @@ function toggleActive() {
 const isCurrentAnimationActive = computed(() => {
     return props.isVisible && isAnimationActive.value && animationTitle.value === props.config.animationTitle;
 });
+
+// Models load at startup. If one failed, leave the animation out instead of showing a broken one.
+const isLoaded = computed(() => ScenePreloadService.areLoaded(props.config.animationAssets ?? []));
 
 </script>
 
