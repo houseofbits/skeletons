@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { reactive, ref } from "vue";
 import { assetUrl } from "@src/utils/assetUrl";
+import { unpackScene } from "@src/utils/packedScene";
 
 export type ModelTuple = readonly [string, string];
 export type Models = readonly ModelTuple[];
@@ -32,7 +34,7 @@ class ScenePreloadService {
     constructor() {
         this.manager = new THREE.LoadingManager();
         this.fbxLoader = new FBXLoader(this.manager);
-        this.gltfLoader = new GLTFLoader(this.manager);
+        this.gltfLoader = new GLTFLoader(this.manager).setMeshoptDecoder(MeshoptDecoder);
         this.cache = new Map();
     }
 
@@ -107,8 +109,7 @@ class ScenePreloadService {
         if (ext === 'glb') {
             const scene = await this.loadGLBFromArrayBuffer(data);
             if (scene) {
-                model = scene.scene;
-                model.animations = scene.animations;
+                model = this.getGltfModel(scene);
             }
         }
 
@@ -133,12 +134,20 @@ class ScenePreloadService {
         if (ext === 'glb') {
             this.log(`Loading: ${url}`);
 
-            const scene = await this.gltfLoader.loadAsync(url);
-            model = scene.scene;
-            model.animations = scene.animations;
+            model = this.getGltfModel(await this.gltfLoader.loadAsync(url));
         }
 
         return model;
+    }
+
+    private getGltfModel({ scene, animations }: GLTF): THREE.Group {
+        const packed = unpackScene(scene);
+        if (packed) {
+            return packed;
+        }
+        scene.animations = animations;
+
+        return scene;
     }
 
     private storeAsset(key: string, model: THREE.Group | GLTF) {
