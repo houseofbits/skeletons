@@ -1,4 +1,7 @@
-export default [
+import type { ScreenAssets } from "@src/services/ScenePreloadService";
+
+export default {
+    critical: [
     // ['dogScene', '/models/dog-scene.FBX'],
     // ['dogBreathing', '/models/dog-panting.glb'],
     // ['catScene', '/models/cat-fall-scene.FBX'],
@@ -39,4 +42,6 @@ export default [
     // ['catLegScene', '/models/cat-scene.glb'],
     // ['catLeg', '/models/cat-foot.glb']    
 
-] as const;
+    ],
+    background: [],
+} satisfies ScreenAssets;

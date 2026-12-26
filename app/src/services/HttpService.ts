@@ -6,7 +6,7 @@ export default class HttpService {
 
     constructor() {
         this.axiosInstance = axios.create({
-            baseURL: window.location.origin,
+            baseURL: new URL(import.meta.env.BASE_URL, window.location.origin).href,
             headers: {
                 'Content-type': 'text/json',
                 'X-Requested-With': 'XMLHttpRequest',

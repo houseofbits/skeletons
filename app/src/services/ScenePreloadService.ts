@@ -1,10 +1,21 @@
 import * as THREE from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ref } from "vue";
+import { reactive, ref } from "vue";
+import { assetUrl } from "@src/utils/assetUrl";
 
 export type ModelTuple = readonly [string, string];
 export type Models = readonly ModelTuple[];
+
+export interface ScreenAssets {
+    /** Needed before the screen can be shown. */
+    critical: Models;
+    /** Loaded in this order once the screen is showing. */
+    background: Models;
+}
+
+/** Few enough that the first animations in the list are not slowed down by the last. */
+const BACKGROUND_CONCURRENCY = 2;
 
 class ScenePreloadService {
     private manager: THREE.LoadingManager;
@@ -12,7 +23,9 @@ class ScenePreloadService {
     private gltfLoader: GLTFLoader;
     private cache: Map<string, THREE.Group | GLTF>;
     public ready = ref<boolean>(false);
-    private promise: Promise<void[]> | null = null;
+    public failed = ref<boolean>(false);
+    private promise: Promise<void> | null = null;
+    private loadedKeys = reactive(new Set<string>());
     public progress = ref(0);
     public logs = ref<string[]>([]);
 
@@ -21,42 +34,69 @@ class ScenePreloadService {
         this.fbxLoader = new FBXLoader(this.manager);
         this.gltfLoader = new GLTFLoader(this.manager);
         this.cache = new Map();
-        this.ready = ref(false);
-
-        this.manager.onProgress = (url: any, loaded: number, total: number) => {
-            this.progress.value = Math.round((loaded / total) * 100);
-            this.log(`Loaded: ${url} (${loaded}/${total})`);
-        };
     }
 
-    preloadAssets(assets: Models) {
-        if (this.promise) return this.promise;
-
-        this.log("Starting asset preloading...");
-
-        this.promise = Promise.all(
-            assets
-                .filter(([key,]) => {
-                    const asset = this.getAsset(key);
-
-                    return !asset;
-                })
-                .map(async ([key, url]) => {
-                    const model = await this.loadAsset(url);
-                    if (model) {
-                        this.storeAsset(key, model);
-                    } else {
-                        this.log(`Unrecognized ext: ${url}`);
-                    }
-                })
-        );
-
-        this.promise.then(() => {
-            this.ready.value = true;
-            this.log("All assets fully loaded.");
-        });
+    preloadAssets(assets: ScreenAssets): Promise<void> {
+        this.promise ??= this.preload(assets);
 
         return this.promise;
+    }
+
+    /** Reactive: re-evaluates in templates and computed values as assets arrive. */
+    areLoaded(keys: readonly string[]): boolean {
+        return keys.every((key) => this.loadedKeys.has(key));
+    }
+
+    private async preload({ critical, background }: ScreenAssets) {
+        this.log("Starting asset preloading...");
+
+        let loaded = 0;
+        const results = await Promise.all(
+            critical.map(async (asset) => {
+                const isLoaded = await this.preloadAsset(asset);
+                if (isLoaded) {
+                    loaded++;
+                    this.progress.value = Math.round((loaded / critical.length) * 100);
+                }
+
+                return isLoaded;
+            })
+        );
+
+        if (results.includes(false)) {
+            this.failed.value = true;
+            return;
+        }
+
+        this.ready.value = true;
+        this.log("All critical assets loaded.");
+
+        const queue = [...background];
+        const loadNext = async () => {
+            for (let asset = queue.shift(); asset; asset = queue.shift()) {
+                await this.preloadAsset(asset);
+            }
+        };
+        await Promise.all(Array.from({ length: BACKGROUND_CONCURRENCY }, loadNext));
+    }
+
+    private async preloadAsset([key, path]: ModelTuple): Promise<boolean> {
+        const url = assetUrl(path);
+        try {
+            const model = await this.loadAsset(url);
+            if (!model) {
+                throw new Error("unrecognized file extension");
+            }
+            this.storeAsset(key, model);
+
+            return true;
+        } catch (e) {
+            const message = `Failed to load ${url}: ${e instanceof Error ? e.message : e}`;
+            this.log(message);
+            console.error(message);
+
+            return false;
+        }
     }
 
     async loadAssetFromData(ext: string, key: string, data: ArrayBuffer) {
@@ -103,6 +143,7 @@ class ScenePreloadService {
 
     private storeAsset(key: string, model: THREE.Group | GLTF) {
         this.cache.set(key, model);
+        this.loadedKeys.add(key);
 
         this.log(`Cached: ${key}`);
     }

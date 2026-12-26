@@ -9,7 +9,10 @@
       Skeletal Anatomy ({{ currentRouteName }}) {{ pkg.version }}
     </p>
 
-    <p class="loader-progress">{{ ScenePreloadService.progress }}%</p>
+    <p v-if="ScenePreloadService.failed.value" class="loader-progress loader-error">
+      Some models could not be loaded. Reload the page to try again.
+    </p>
+    <p v-else class="loader-progress">{{ ScenePreloadService.progress }}%</p>
 
     <div class="log-window" ref="terminal">
       <div v-for="(line, i) in ScenePreloadService.logs.value" :key="i">
@@ -49,7 +52,7 @@ import { useLanguage } from "@src/composables/Language";
 import { Language } from "@src/services/TranslationsService";
 import NavBar from "@src/components/NavBar.vue";
 import ScenePreloadService, {
-  type Models,
+  type ScreenAssets,
 } from "@src/services/ScenePreloadService";
 import pkg from "../../package.json";
 import { useNavigationState } from "@src/composables/NavigationState";
@@ -75,7 +78,7 @@ const terminal = ref<null | HTMLElement>(null);
 
 interface ViewDef {
   name: string;
-  assets: Models;
+  assets: ScreenAssets;
   view: Component;
 }
 
@@ -122,7 +125,7 @@ onMounted(async () => {
 
   const viewDef = getViewDef(window.location.href);
   currentRouteName.value = viewDef?.name ?? null;
-  const assets = viewDef?.assets ?? [];
+  const assets = viewDef?.assets ?? { critical: [], background: [] };
   if (viewDef?.view) {
     currentComponent.value = markRaw(viewDef?.view);
   }
@@ -184,6 +187,10 @@ watch(
   color: rgb(255, 255, 255);
   margin-left: 8px;
   margin-top: 8px;
+}
+
+.loader-error {
+  color: rgb(255, 120, 120);
 }
 
 .log-window {

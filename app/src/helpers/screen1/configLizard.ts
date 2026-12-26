@@ -49,6 +49,7 @@ export default {
         },                       
     ],
     animationComponent: ViewerTurtle,
+    animationAssets: ['turtleScene', 'turtleModel'],
     animationTitle: 'jackal.turtle_animation_title',    
     animationPlaceholderUrl: '/img/turtle-animation-thumb.png',
     activePoints: [

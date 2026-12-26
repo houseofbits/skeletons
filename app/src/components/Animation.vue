@@ -1,19 +1,22 @@
 <template>
     <div class="animation" :class="{ 'active': isAnimationActive }">
-        <component :is="props.config.animationComponent" :is-active="isCurrentAnimationActive"
+        <component v-if="isLoaded" :is="props.config.animationComponent" :is-active="isCurrentAnimationActive"
             :is-visible="isCurrentAnimationActive" v-bind="props.config.animationProps ?? {}" />
-        <img class="animation-placeholder-image" :class="{hidden: isCurrentAnimationActive}" :src="props.config.animationPlaceholderUrl ?? ''" />
+        <img class="animation-placeholder-image" :class="{hidden: isCurrentAnimationActive && isLoaded}" :src="assetUrl(props.config.animationPlaceholderUrl ?? '')" />
         <div class="overlay" @click="toggleActive">
             <div class="play-button" :class="{ 'active': isCurrentAnimationActive }">
                 <span class="icon" />
             </div>
+            <div v-if="isCurrentAnimationActive && !isLoaded" class="loading-spinner" />
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
 import { useNavigationState } from "@src/composables/NavigationState";
+import ScenePreloadService from "@src/services/ScenePreloadService";
 import type Config from "@src/types/Config";
+import { assetUrl } from "@src/utils/assetUrl";
 import { computed } from "vue";
 
 const props = defineProps({
@@ -42,6 +45,9 @@ function toggleActive() {
 const isCurrentAnimationActive = computed(() => {
     return props.isVisible && isAnimationActive.value && animationTitle.value === props.config.animationTitle;
 });
+
+// Animation models load in the background, so they may not be here yet.
+const isLoaded = computed(() => ScenePreloadService.areLoaded(props.config.animationAssets ?? []));
 
 </script>
 
@@ -97,6 +103,23 @@ const isCurrentAnimationActive = computed(() => {
             backdrop-filter: blur(0px);
             pointer-events: none;
         }
+    }
+}
+
+.loading-spinner {
+    position: absolute;
+    width: 64px;
+    height: 64px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 4px solid rgba(255, 255, 255, 0.2);
+    border-top-color: #fff;
+    animation: loading-spin 1s linear infinite;
+}
+
+@keyframes loading-spin {
+    to {
+        transform: rotate(360deg);
     }
 }
 
