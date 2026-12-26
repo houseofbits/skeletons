@@ -33,7 +33,7 @@
 <script setup lang="ts">
 import BasicViewer from "@src/components/BasicViewer.vue";
 import { useNavigationState } from "@src/composables/NavigationState";
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import NavGroupTile from "@src/components/NavGroupTile.vue";
 import RendererManager from "../services/RendererManager";
 import { translate } from "@src/composables/Language";
@@ -112,7 +112,16 @@ function transition() {
     }
 }
 
-setInterval(transition, 8000);
+let transitionTimer: ReturnType<typeof setInterval> | undefined;
+
+watch(() => props.isVisible, (isVisible) => {
+    clearInterval(transitionTimer);
+    if (isVisible) {
+        transitionTimer = setInterval(transition, 8000);
+    }
+}, { immediate: true });
+
+onUnmounted(() => clearInterval(transitionTimer));
 
 </script>
 

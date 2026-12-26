@@ -1,29 +1,22 @@
-import RendererInstance from "./RendererInstance";
-import * as THREE from "three";
+import RendererInstance, { type RenderView } from "./RendererInstance";
 
 class RendererManager {
-    private static readonly NUM_RENDERERS = 16;
+    /** Browsers drop the oldest context when there are more than 16. */
+    private static readonly MAX_RENDERERS = 16;
 
     private renderers: Array<RendererInstance> = [];
 
-    constructor() {
-        for (let i = 0; i < RendererManager.NUM_RENDERERS; i++) {
-            const renderer = this.createRenderer(i);
-            renderer.createRenderer();
-        }
-    }
-
-    acquireInstance(parent: HTMLElement, scene: THREE.Scene, camera: THREE.PerspectiveCamera): RendererInstance | null {
-        const instance = this.renderers.find(r => r.isActive === false);
-        if (instance) {
-            instance.acquire(parent, scene, camera);
-
-            return instance;
-        } else {
+    acquireInstance(parent: HTMLElement, view: RenderView): RendererInstance | null {
+        const instance = this.findInstance(view);
+        if (!instance) {
             console.log("No available renderer instances!", this.renderers);
+
+            return null;
         }
 
-        return null;
+        instance.acquire(parent, view);
+
+        return instance;
     }
 
     releaseAllInstances() {
@@ -37,7 +30,6 @@ class RendererManager {
     }
 
     releaseAllExcept(instanceToKeep: RendererInstance) {
-        // console.log(`Releasing all renderer instances except ${instanceToKeep.id}.`);
         this.renderers.forEach(renderer => {
             if (renderer.id !== instanceToKeep.id && renderer.isActive) {
                 renderer.release();
@@ -45,11 +37,27 @@ class RendererManager {
         });
     }
 
-    private createRenderer(id: number): RendererInstance {
-        const instance = new RendererInstance(id);
-        this.renderers.push(instance);
-        return instance;
+    /**
+     * Geometry and shaders are uploaded per WebGL context, so prefer the one that already
+     * holds this scene, then a new one, then the one that has been idle the longest.
+     */
+    private findInstance(view: RenderView): RendererInstance | null {
+        const free = this.renderers.filter(r => !r.isActive);
+
+        const previous = free.find(r => r.lastScene === view.scene);
+        if (previous) {
+            return previous;
+        }
+
+        if (this.renderers.length < RendererManager.MAX_RENDERERS) {
+            const instance = new RendererInstance(this.renderers.length);
+            this.renderers.push(instance);
+
+            return instance;
+        }
+
+        return free.sort((a, b) => a.lastUsedAt - b.lastUsedAt)[0] ?? null;
     }
-};
+}
 
 export default new RendererManager();

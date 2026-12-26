@@ -144,6 +144,10 @@ watch(
   }
 );
 
+function tweenBoneColor(mesh, color) {
+  tweenColor(mesh, color, 0.7, "power2.inOut", undefined, () => render3d.invalidate());
+}
+
 function hilightBoneMeshes() {
   if (!props.config.hilightedBones?.length) {
     return;
@@ -161,7 +165,7 @@ function hilightBoneMeshes() {
         : originalBoneMaterialColor;
     for (const meshName of activePoint.meshes) {
       const mesh = render3d.scene.getObjectByName(meshName);
-      tweenColor(mesh, color, 0.7);
+      tweenBoneColor(mesh, color);
     }
     i++;
   }
@@ -175,7 +179,7 @@ function resetHilightedBoneMeshes() {
   for (const activePoint of props.config.hilightedBones) {
     for (const meshName of activePoint.meshes) {
       const mesh = render3d.scene.getObjectByName(meshName);
-      tweenColor(mesh, originalBoneMaterialColor, 0.7);
+      tweenBoneColor(mesh, originalBoneMaterialColor);
     }
   }
 }
@@ -195,6 +199,7 @@ function resetHilightedBoneMeshesInstantFromConfig(config) {
       mesh?.material.color.set(originalBoneMaterialColor);
     }
   }
+  render3d.invalidate();
 }
 
 watch(
@@ -214,6 +219,7 @@ watch(
       }
       showActivePointsTimeout = setTimeout(() => {
         showActivePoints.value = true;
+        render3d.invalidate();
       }, 600);
 
       resetHilightedBoneMeshesInstant();
@@ -224,6 +230,7 @@ watch(
           y: 0,
           duration: 3,
           ease: "power2.out",
+          onUpdate: () => render3d.invalidate(true),
         });
       }
 
@@ -307,6 +314,7 @@ function initPivot() {
 
   pivotRotation.setOnRotationCallback(() => {
     isRotationIconActive.value = false;
+    render3d.invalidate(true);
   });
 
   pivotRotation.pivot.add(model);
@@ -334,12 +342,16 @@ function calculateActivePointPositions() {
     return {};
   }
 
+  // Runs before the frame is drawn, so matrices may still be those of the previous one.
+  cameraController.camera.updateMatrixWorld();
+
   for (const [i, point] of props.config.activePoints.entries()) {
     const pointNode = render3d.scene.getObjectByName(point.modelNodeName);
     if (!pointNode) {
       return {};
     }
 
+    pointNode.updateWorldMatrix(true, false);
     const screenPosition = toScreenPosition(
       pointNode,
       cameraController.camera,
@@ -352,7 +364,8 @@ function calculateActivePointPositions() {
 
 onMounted(() => {
   cameraController = useCameraController("MainCamera", container.value, false);
-  render3d = initRenderer3D();
+  render3d = initRenderer3D("demand");
+  cameraController.controls.addEventListener("change", () => render3d.invalidate());
 
   render3d.registerRenderCallback((delta) => {
     if (showActivePoints.value) {

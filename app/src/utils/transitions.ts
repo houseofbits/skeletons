@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import gsap from "gsap";
 
-export function tweenColor(object: { material: { color: THREE.Color; }; }, hexColor: string | number, duration = 1, ease = "power2.inOut", onComplete: () => void = () => { }) {
+export function tweenColor(object: { material: { color: THREE.Color; }; }, hexColor: string | number, duration = 1, ease = "power2.inOut", onComplete: () => void = () => { }, onUpdate: () => void = () => { }) {
     if (!object || !object.material) return;
 
     const target = new THREE.Color(hexColor);
@@ -13,6 +13,7 @@ export function tweenColor(object: { material: { color: THREE.Color; }; }, hexCo
         b: target.b,
         duration,
         ease,
+        onUpdate,
         onComplete: onComplete
     });
 }

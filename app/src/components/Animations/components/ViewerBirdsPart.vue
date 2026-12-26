@@ -6,7 +6,7 @@
 </template>
 
 <script setup>
-import { onMounted, onBeforeUnmount, ref, watch, reactive } from "vue";
+import { onMounted, onBeforeUnmount, onUnmounted, ref, watch, reactive } from "vue";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import ScenePreloadService from "@src/services/ScenePreloadService";
@@ -93,17 +93,11 @@ watch(
         pos = props.cameraSettings.focused.position;
         target = props.cameraSettings.focused.target;
 
-        if (!CAMERA_REPOS_ENABLED) {
-          scheduleFocusedAnimation();
-        }
         isFocused = true;
       } else {
         pos = props.cameraSettings.icon.position;
         target = props.cameraSettings.icon.target;
 
-        if (focusedInterval) {
-          clearInterval(focusedInterval);
-        }
         isFocused = false;
       }
 
@@ -244,13 +238,18 @@ function triggerFocusChange() {
     transitionCamera(pos, target, 4);
 }
 
-function scheduleFocusedAnimation() {  
-  if (focusedInterval) {
+watch(
+  () => props.isVisible && props.isViewExpanded && !CAMERA_REPOS_ENABLED,
+  (shouldRun) => {
     clearInterval(focusedInterval);
-  }
+    if (shouldRun) {
+      focusedInterval = setInterval(triggerFocusChange, FOCUS_CHANGE_INTERVAL);
+    }
+  },
+  { immediate: true }
+);
 
-  focusedInterval = setInterval(triggerFocusChange, FOCUS_CHANGE_INTERVAL);
-}
+onUnmounted(() => clearInterval(focusedInterval));
 
 function transitionCamera(camPosition, camTarget, duration) {
   if (!cameraController) {

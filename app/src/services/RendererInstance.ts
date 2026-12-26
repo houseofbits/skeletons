@@ -1,39 +1,90 @@
 import * as THREE from "three";
-// import { call } from "three/tsl";
+import PerfMonitor from "./PerfMonitor";
+
+/**
+ * - `continuous`: draw every animation frame (animated models).
+ * - `demand`: draw only after `invalidate()` or a size change (static models).
+ */
+export type RenderMode = "continuous" | "demand";
+
+export type RenderCallback = (delta: number) => void;
+/** `width` and `height` are the renderer's logical size, as used by `setViewport`. */
+export type ManualRenderFunction = (renderer: THREE.WebGLRenderer, width: number, height: number, delta: number) => void;
+
+/** What a renderer draws. Owned by a viewer, lent to a pooled renderer while it is visible. */
+export interface RenderView {
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    mode: RenderMode;
+    renderCallback: RenderCallback | null;
+    manualRenderFunction: ManualRenderFunction | null;
+}
+
+/** The app has a fixed 1080p layout, so no canvas needs more pixels than this. */
+const MAX_WIDTH = 1920;
+const MAX_HEIGHT = 1080;
+/** Views smaller than full screen are supersampled to keep thin bones smooth. */
+const MIN_PIXEL_RATIO = 1.5;
+/** Wait for CSS size transitions to end before fitting the drawing buffer. */
+const RESIZE_SETTLE_MS = 120;
 
 export default class RendererInstance {
-    id: number;
-    isActive: boolean = false;
-    rafId: number | null = null;
-    running = false;
-    renderCallback: CallableFunction = () => { };
+    readonly id: number;
+    isActive = false;
     renderer: THREE.WebGLRenderer | null = null;
-    clock: THREE.Clock = new THREE.Clock();
-    manualRenderFunction: CallableFunction | null = null;
+    /** The scene whose GPU resources this context already holds. */
+    lastScene: THREE.Scene | null = null;
+    lastUsedAt = 0;
+
+    private view: RenderView | null = null;
+    private rafId: number | null = null;
+    private readonly clock = new THREE.Clock();
+    private needsRender = false;
+    private cssWidth = 0;
+    private cssHeight = 0;
+    private resizeObserver: ResizeObserver | null = null;
+    private resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
     constructor(id: number) {
         this.id = id;
     }
 
-    acquire(parent: HTMLElement, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
-        if (!this.renderer || this.isActive) {
+    acquire(parent: HTMLElement, view: RenderView) {
+        if (this.isActive) {
             return;
         }
 
-        parent.querySelectorAll('canvas').forEach(canvas => {
-            canvas.remove();
+        const renderer = this.createRenderer();
+        const canvas = renderer.domElement;
+
+        parent.querySelectorAll("canvas").forEach((other) => {
+            if (other !== canvas) {
+                other.remove();
+            }
         });
+        if (canvas.parentElement !== parent) {
+            parent.appendChild(canvas);
+        }
 
         this.isActive = true;
-        parent.appendChild(this.renderer.domElement);
+        this.view = view;
+        this.lastScene = view.scene;
 
+        // Renderers are pooled: undo anything the previous view changed.
+        renderer.setScissorTest(false);
+        renderer.shadowMap.autoUpdate = view.mode === "continuous";
+        this.invalidate(true);
 
-        this.renderer.setScissorTest(false);
-        this.renderer.setViewport(0, 0, 1920, 1080);
+        this.cssWidth = parent.clientWidth;
+        this.cssHeight = parent.clientHeight;
+        this.fitDrawingBuffer();
 
-        this.startRenderLoop(scene, camera);
+        this.resizeObserver = new ResizeObserver(() => this.handleResize(parent));
+        this.resizeObserver.observe(parent);
 
-        // console.log(`Renderer instance ${this.id} acquired.`);
+        // Drop the time spent idle, so animations don't jump ahead.
+        this.clock.start();
+        this.rafId = requestAnimationFrame(this.renderLoop);
     }
 
     release() {
@@ -42,96 +93,150 @@ export default class RendererInstance {
         }
 
         this.isActive = false;
-        this.stopRenderLoop();
-        this.manualRenderFunction = null;
+        this.view = null;
+        this.lastUsedAt = performance.now();
 
-        // console.log(`Renderer instance ${this.id} released.`);
-    }
-
-    registerRenderCallback(callback: CallableFunction): void {
-        this.renderCallback = callback;
-    }
-
-    registerManualRenderFunction(func: CallableFunction): void {
-        this.manualRenderFunction = func;
-    }
-
-    async createRendererAsync() {
-        this.createRenderer();
-    }
-
-    createRenderer(): void {
-        if (this.renderer) {
-            return;
-        }
-
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-        this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.0;
-        this.renderer.setSize(1920, 1080);
-    }
-
-    destroyRenderer() {
-        if (this.renderer) {
-            this.stopRenderLoop();
-
-            this.renderer.dispose();
-            this.renderer.forceContextLoss();
-            const canvas = this.renderer.domElement;
-            if (canvas && canvas.parentNode) {
-                canvas.parentNode.removeChild(canvas);
-            }
-            this.renderer = null;
-        }
-    }
-
-    getRenderer(): THREE.WebGLRenderer | null {
-        return this.renderer;
-    }
-
-    private startRenderLoop(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
-        if (this.running) return;
-        this.running = true;
-        this.renderLoop(scene, camera);
-    }
-
-    private stopRenderLoop() {
-        this.running = false;
         if (this.rafId !== null) {
             cancelAnimationFrame(this.rafId);
             this.rafId = null;
         }
+        this.clearResizeTimer();
+        this.resizeObserver?.disconnect();
+        this.resizeObserver = null;
     }
 
-    private renderLoop(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
-        if (!this.running || !this.renderer) {
+    isShowing(view: RenderView): boolean {
+        return this.view === view;
+    }
+
+    /** Request a redraw. Pass `updateShadows` when geometry or lights have moved. */
+    invalidate(updateShadows = false) {
+        this.needsRender = true;
+        if (updateShadows && this.renderer) {
+            this.renderer.shadowMap.needsUpdate = true;
+        }
+    }
+
+    private createRenderer(): THREE.WebGLRenderer {
+        if (this.renderer) {
+            return this.renderer;
+        }
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        renderer.domElement.style.width = "100%";
+        renderer.domElement.style.height = "100%";
+
+        this.renderer = renderer;
+        PerfMonitor.contextCreated(renderer);
+
+        return renderer;
+    }
+
+    private renderLoop = () => {
+        const { renderer, view } = this;
+        if (!renderer || !view) {
             return;
         }
 
-        this.rafId = requestAnimationFrame(() => this.renderLoop(scene, camera));
+        this.rafId = requestAnimationFrame(this.renderLoop);
 
-        const dt = this.clock.getDelta();
-        
-        this.renderCallback(dt);
-
-        const w = this.renderer.domElement.clientWidth;
-        const h = this.renderer.domElement.clientHeight;
-
-        if (w === 0 || h === 0) {
+        const delta = this.clock.getDelta();
+        if (view.mode === "demand" && !this.needsRender) {
             return;
         }
 
-        if (this.manualRenderFunction) {
-            this.manualRenderFunction(this.renderer, w, h, dt);
+        const isHidden = this.cssWidth === 0 || this.cssHeight === 0;
+        if (!isHidden) {
+            view.camera.aspect = this.cssWidth / this.cssHeight;
+            view.camera.updateProjectionMatrix();
+        }
 
+        view.renderCallback?.(delta);
+
+        if (isHidden) {
             return;
         }
 
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
+        this.needsRender = false;
+        PerfMonitor.measure(renderer, () => {
+            if (view.manualRenderFunction) {
+                const size = renderer.getSize(new THREE.Vector2());
+                view.manualRenderFunction(renderer, size.x, size.y, delta);
+            } else {
+                renderer.render(view.scene, view.camera);
+            }
+        });
+    };
 
-        this.renderer.render(scene, camera);
+    private handleResize(parent: HTMLElement) {
+        const width = parent.clientWidth;
+        const height = parent.clientHeight;
+        if (width === this.cssWidth && height === this.cssHeight) {
+            return;
+        }
+
+        const isGrowing = width > this.cssWidth || height > this.cssHeight;
+        this.cssWidth = width;
+        this.cssHeight = height;
+        this.invalidate();
+
+        // Reallocating the buffer on every step of a transition is expensive. Use the
+        // largest size while growing, so the image stays sharp, then fit it once settled.
+        if (isGrowing) {
+            this.setDrawingBuffer(MAX_WIDTH, MAX_HEIGHT, 1);
+        }
+        this.clearResizeTimer();
+        this.resizeTimer = setTimeout(() => this.fitDrawingBuffer(), RESIZE_SETTLE_MS);
+    }
+
+    private fitDrawingBuffer() {
+        if (this.cssWidth === 0 || this.cssHeight === 0) {
+            return;
+        }
+
+        const pixelRatio = Math.min(
+            Math.max(window.devicePixelRatio, MIN_PIXEL_RATIO),
+            MAX_WIDTH / this.cssWidth,
+            MAX_HEIGHT / this.cssHeight
+        );
+        this.setDrawingBuffer(this.cssWidth, this.cssHeight, pixelRatio);
+    }
+
+    private setDrawingBuffer(width: number, height: number, pixelRatio: number) {
+        const { renderer } = this;
+        if (!renderer) {
+            return;
+        }
+
+        const canvas = renderer.domElement;
+        const isSameSize =
+            canvas.width === Math.floor(width * pixelRatio) &&
+            canvas.height === Math.floor(height * pixelRatio) &&
+            renderer.getPixelRatio() === pixelRatio;
+
+        if (isSameSize) {
+            renderer.setViewport(0, 0, width, height);
+            return;
+        }
+
+        // Resizing clears the canvas. This is called outside the render loop, so the
+        // canvas would flash black for a frame unless it is redrawn before painting.
+        renderer.setDrawingBufferSize(width, height, pixelRatio);
+        this.invalidate();
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+            this.renderLoop();
+        }
+    }
+
+    private clearResizeTimer() {
+        if (this.resizeTimer !== null) {
+            clearTimeout(this.resizeTimer);
+            this.resizeTimer = null;
+        }
     }
 }
