@@ -5,7 +5,7 @@ export default {
     critical: MainModels,
     animations: [
         ['catScene', '/models/cat-fall-scene.FBX'],
-        ['catFall', '/models/catFall_03.fbx'],
+        ['catFall', '/models/optimized/catFall_03.glb'],
 
         ['turtleScene', '/models/turtle-scene.glb'],
         ['turtleModel', '/models/optimized/soronan-mud-turtle-v2.glb'],
