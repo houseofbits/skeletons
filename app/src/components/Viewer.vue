@@ -182,7 +182,10 @@ function resetHilightedBoneMeshesInstantFromConfig(config) {
   for (const activePoint of config.hilightedBones) {
     for (const meshName of activePoint.meshes) {
       const mesh = render3d.scene.getObjectByName(meshName);
-      mesh?.material.color.set(originalBoneMaterialColor);
+      if (mesh) {
+        gsap.killTweensOf(mesh.material.color);
+        mesh.material.color.set(originalBoneMaterialColor);
+      }
     }
   }
   render3d.invalidate();
@@ -196,6 +199,9 @@ watch(
 
     if (newVal) {
       isRotationIconActive.value = true;
+      if (pivot) {
+        gsap.killTweensOf(pivot.rotation);
+      }
 
       render3d.releaseAllRenderersExceptCurrent();
 
