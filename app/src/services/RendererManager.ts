@@ -5,6 +5,7 @@ class RendererManager {
     private static readonly MAX_RENDERERS = 16;
 
     private renderers: Array<RendererInstance> = [];
+    private waiting = new Set<() => void>();
 
     acquireInstance(parent: HTMLElement, view: RenderView): RendererInstance | null {
         const instance = this.findInstance(view);
@@ -18,6 +19,22 @@ class RendererManager {
 
         return instance;
     }
+
+    /** Call back once when a renderer is released. Returns a function that cancels this. */
+    onceAvailable(callback: () => void): () => void {
+        this.waiting.add(callback);
+
+        return () => this.waiting.delete(callback);
+    }
+
+    private handleRelease = () => {
+        // Views often release and acquire together, so let the visible ones go first.
+        setTimeout(() => {
+            const callbacks = [...this.waiting];
+            this.waiting.clear();
+            callbacks.forEach((callback) => callback());
+        });
+    };
 
     releaseAllInstances() {
         //Has some bugs
@@ -50,7 +67,7 @@ class RendererManager {
         }
 
         if (this.renderers.length < RendererManager.MAX_RENDERERS) {
-            const instance = new RendererInstance(this.renderers.length);
+            const instance = new RendererInstance(this.renderers.length, this.handleRelease);
             this.renderers.push(instance);
 
             return instance;

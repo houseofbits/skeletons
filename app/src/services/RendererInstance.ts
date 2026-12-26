@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import PerfMonitor from "./PerfMonitor";
+import { reloadPage } from "@src/utils/reloadPage";
 
 /**
  * - `continuous`: draw every animation frame (animated models).
@@ -27,6 +28,10 @@ const MAX_HEIGHT = 1080;
 const MIN_PIXEL_RATIO = 1.5;
 /** Wait for CSS size transitions to end before fitting the drawing buffer. */
 const RESIZE_SETTLE_MS = 120;
+/** Longer than the transitions that hide a view, so its last image stays up until then. */
+const FREE_MEMORY_DELAY_MS = 1000;
+/** Browsers restore lost contexts within a second or two, if at all. */
+const CONTEXT_RESTORE_TIMEOUT_MS = 10000;
 
 export default class RendererInstance {
     readonly id: number;
@@ -44,14 +49,23 @@ export default class RendererInstance {
     private cssHeight = 0;
     private resizeObserver: ResizeObserver | null = null;
     private resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    private freeMemoryTimer: ReturnType<typeof setTimeout> | undefined;
+    private contextLostTimer: ReturnType<typeof setTimeout> | undefined;
+    private readonly onRelease: () => void;
 
-    constructor(id: number) {
+    constructor(id: number, onRelease: () => void) {
         this.id = id;
+        this.onRelease = onRelease;
     }
 
     acquire(parent: HTMLElement, view: RenderView) {
         if (this.isActive) {
             return;
+        }
+
+        clearTimeout(this.freeMemoryTimer);
+        if (this.lastScene !== view.scene) {
+            this.freeShadowMaps();
         }
 
         const renderer = this.createRenderer();
@@ -103,6 +117,9 @@ export default class RendererInstance {
         this.clearResizeTimer();
         this.resizeObserver?.disconnect();
         this.resizeObserver = null;
+
+        this.freeMemoryTimer = setTimeout(() => this.freeMemory(), FREE_MEMORY_DELAY_MS);
+        this.onRelease();
     }
 
     isShowing(view: RenderView): boolean {
@@ -117,6 +134,39 @@ export default class RendererInstance {
         }
     }
 
+    /**
+     * Idle contexts add up to gigabytes. Drop what is quick to recreate, and keep the geometry
+     * and shaders so that the view opens again without a delay.
+     */
+    private freeMemory() {
+        this.freeShadowMaps();
+        this.renderer?.setDrawingBufferSize(1, 1, 1);
+    }
+
+    private freeShadowMaps() {
+        this.lastScene?.traverse((object) => {
+            const shadow = (object as THREE.Light).shadow as THREE.LightShadow | undefined;
+            shadow?.dispose();
+            if (shadow) {
+                shadow.map = null;
+                shadow.mapPass = null;
+            }
+        });
+    }
+
+    private handleContextLost = () => {
+        clearTimeout(this.contextLostTimer);
+        this.contextLostTimer = setTimeout(
+            () => reloadPage("a graphics context was not restored"),
+            CONTEXT_RESTORE_TIMEOUT_MS
+        );
+    };
+
+    private handleContextRestored = () => {
+        clearTimeout(this.contextLostTimer);
+        this.invalidate(true);
+    };
+
     private createRenderer(): THREE.WebGLRenderer {
         if (this.renderer) {
             return this.renderer;
@@ -129,6 +179,9 @@ export default class RendererInstance {
         renderer.toneMappingExposure = 1.0;
         renderer.domElement.style.width = "100%";
         renderer.domElement.style.height = "100%";
+
+        renderer.domElement.addEventListener("webglcontextlost", this.handleContextLost);
+        renderer.domElement.addEventListener("webglcontextrestored", this.handleContextRestored);
 
         this.renderer = renderer;
         PerfMonitor.contextCreated(renderer);

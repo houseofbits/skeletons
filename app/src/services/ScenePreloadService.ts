@@ -4,15 +4,16 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { reactive, ref } from "vue";
 import { assetUrl } from "@src/utils/assetUrl";
+import { retry } from "@src/utils/retry";
 import { unpackScene } from "@src/utils/packedScene";
 
 export type ModelTuple = readonly [string, string];
 export type Models = readonly ModelTuple[];
 
 export interface ScreenAssets {
-    /** Startup fails without these. */
+    /** Retried until they load, because the app is useless without them. */
     critical: Models;
-    /** Also loaded before the screen is shown, so visitors never wait. One that fails is left out. */
+    /** Also loaded before the screen is shown, so visitors never wait. One that keeps failing is left out. */
     animations: Models;
     /** Loaded in this order once the screen is showing. */
     background: Models;
@@ -20,6 +21,7 @@ export interface ScreenAssets {
 
 /** Kept low, so parsing models does not get in the way of the visitor. */
 const BACKGROUND_CONCURRENCY = 2;
+const OPTIONAL_ATTEMPTS = 5;
 
 class ScenePreloadService {
     private manager: THREE.LoadingManager;
@@ -27,7 +29,8 @@ class ScenePreloadService {
     private gltfLoader: GLTFLoader;
     private cache: Map<string, THREE.Group | GLTF>;
     public ready = ref<boolean>(false);
-    public failed = ref<boolean>(false);
+    /** A startup asset failed to load and is being tried again. */
+    public retrying = ref<boolean>(false);
     private promise: Promise<void> | null = null;
     private loadedKeys = reactive(new Set<string>());
     public progress = ref(0);
@@ -55,19 +58,16 @@ class ScenePreloadService {
         this.log("Starting asset preloading...");
 
         let loaded = 0;
-        const startupAssets = [...critical, ...animations];
-        await Promise.all(
-            startupAssets.map(async (asset) => {
-                await this.preloadAsset(asset);
-                loaded++;
-                this.progress.value = Math.round((loaded / startupAssets.length) * 100);
-            })
-        );
-
-        if (!this.areLoaded(critical.map(([key]) => key))) {
-            this.failed.value = true;
-            return;
-        }
+        const total = critical.length + animations.length;
+        const loadStartupAsset = async (asset: ModelTuple, attempts: number) => {
+            await this.preloadAsset(asset, attempts);
+            loaded++;
+            this.progress.value = Math.round((loaded / total) * 100);
+        };
+        await Promise.all([
+            ...critical.map((asset) => loadStartupAsset(asset, Infinity)),
+            ...animations.map((asset) => loadStartupAsset(asset, OPTIONAL_ATTEMPTS)),
+        ]);
 
         this.ready.value = true;
         this.log("Startup assets loaded.");
@@ -75,28 +75,27 @@ class ScenePreloadService {
         const queue = [...background];
         const loadNext = async () => {
             for (let asset = queue.shift(); asset; asset = queue.shift()) {
-                await this.preloadAsset(asset);
+                await this.preloadAsset(asset, OPTIONAL_ATTEMPTS);
             }
         };
         await Promise.all(Array.from({ length: BACKGROUND_CONCURRENCY }, loadNext));
     }
 
-    private async preloadAsset([key, path]: ModelTuple): Promise<boolean> {
+    private async preloadAsset([key, path]: ModelTuple, attempts: number): Promise<void> {
         const url = assetUrl(path);
         try {
-            const model = await this.loadAsset(url);
+            const model = await retry(() => this.loadAsset(url), attempts, (e) => {
+                const message = `Failed to load ${url}: ${e instanceof Error ? e.message : e}`;
+                this.log(message);
+                console.error(message);
+                this.retrying.value = true;
+            });
             if (!model) {
                 throw new Error("unrecognized file extension");
             }
             this.storeAsset(key, model);
-
-            return true;
         } catch (e) {
-            const message = `Failed to load ${url}: ${e instanceof Error ? e.message : e}`;
-            this.log(message);
-            console.error(message);
-
-            return false;
+            console.error(`Continuing without ${url}`, e);
         }
     }
 

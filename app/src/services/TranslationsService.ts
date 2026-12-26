@@ -1,4 +1,5 @@
 import HttpService from '@src/services/HttpService';
+import { retry } from '@src/utils/retry';
 
 const Language = {
     EN: 'en',
@@ -33,15 +34,12 @@ export default class TranslationsService {
 
     async reloadTranslations() {
         const httpService = new HttpService();
-        this.translations = {};
 
         await Promise.all(this.translationFiles.map(async (file) => {
-            try {
-                const data = await httpService.get(file);
-                this.mergeTranslations(data);
-            } catch (e: any) {
-                console.error("Error loading translations from " + file + ": " + e.message);
-            }
+            const data = await retry(() => httpService.get(file), Infinity, (e) => {
+                console.error("Error loading translations from " + file, e);
+            });
+            this.mergeTranslations(data);
         }));
     }
 

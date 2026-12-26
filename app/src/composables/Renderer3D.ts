@@ -31,6 +31,7 @@ export function useRenderer3D() {
             manualRenderFunction: null,
         };
         let renderInstance: RendererInstance | null = null;
+        let stopWaiting: (() => void) | null = null;
 
         // The pool may have taken the renderer back and lent it to another view.
         function getInstance(): RendererInstance | null {
@@ -59,9 +60,15 @@ export function useRenderer3D() {
 
             view.camera = cameraController.camera;
             renderInstance = RendererManager.acquireInstance(parent, view);
+            stopWaiting?.();
+            stopWaiting = renderInstance
+                ? null
+                : RendererManager.onceAvailable(() => startRendering(parent, cameraController));
         }
 
         function stopRendering() {
+            stopWaiting?.();
+            stopWaiting = null;
             getInstance()?.release();
             renderInstance = null;
         }
