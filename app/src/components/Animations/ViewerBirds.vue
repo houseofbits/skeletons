@@ -263,11 +263,22 @@ watch(
   { immediate: true }
 );
 
-onMounted(() => {
-  timerAnimationState = setInterval(() => {
-    isPlaying.value = !isPlaying.value;
-  }, ANIMATION_STATE_CHANGE_INTERVAL);
-});
+watch(
+  () => props.isVisible,
+  (isVisible) => {
+    clearInterval(timerAnimationState);
+    isPlaying.value = false;
+
+    if (isVisible) {
+      timerAnimationState = setInterval(() => {
+        isPlaying.value = !isPlaying.value;
+      }, ANIMATION_STATE_CHANGE_INTERVAL);
+    }
+  },
+  { immediate: true }
+);
+
+onUnmounted(() => clearInterval(timerAnimationState));
 </script>
 
 <style>

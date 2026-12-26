@@ -22,7 +22,6 @@ const props = defineProps({
 });
 
 
-const redraw = ref(true);
 const originalBoneMaterialColor = 14997948;
 const container = ref(null);
 let render3d, mixer, cameraController;
@@ -60,10 +59,7 @@ function initCamera() {
     props.cameraPosition,
     props.cameraTarget,
     duration,
-    "power2.inOut",
-    () => {
-      redraw.value = false;
-    }
+    "power2.inOut"
   );
 }
 
@@ -78,7 +74,8 @@ watch(
 
 onMounted(() => {
   cameraController = useCameraController('turtle-camera', container.value, false);
-  render3d = initRenderer3D();
+  render3d = initRenderer3D("demand");
+  cameraController.controls.addEventListener("change", () => render3d.invalidate());
   if (props.isVisible) {
     render3d.startRendering(container.value, cameraController);
   }

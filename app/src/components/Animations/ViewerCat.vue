@@ -236,10 +236,11 @@ onMounted(() => {
       animation.mixer.update(delta);
     }
 
-    width = 1920;
-    height = 1080;
-
     renderer.setScissorTest(true);
+
+    // Both cameras see the same pose, so draw the shadow maps only for the first one.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
 
     const divider = 0.35;
 

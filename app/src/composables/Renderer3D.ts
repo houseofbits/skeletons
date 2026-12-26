@@ -1,106 +1,103 @@
 import * as THREE from "three";
 import RendererManager from "@src/services/RendererManager";
-import RendererInstance from "@src/services/RendererInstance";
+import type RendererInstance from "@src/services/RendererInstance";
+import type { ManualRenderFunction, RenderCallback, RenderMode, RenderView } from "@src/services/RendererInstance";
 import type { CameraController } from "./CameraController";
 
 export interface Renderer3D {
-    scene: THREE.Scene | null;
-    clock: THREE.Clock;
+    scene: THREE.Scene;
 
     dispose(): void;
-    startRendering(parent: HTMLCanvasElement, cameraController: CameraController): void;
+    startRendering(parent: HTMLElement, cameraController: CameraController): void;
     stopRendering(): void;
+    /** Request a redraw in `demand` mode. Pass `true` when geometry or lights have moved. */
+    invalidate(updateShadows?: boolean): void;
     getRenderer(): THREE.WebGLRenderer | null;
-    registerRenderCallback(callback: CallableFunction): void;
-    registerManualRenderFunction(func: CallableFunction): void;
+    registerRenderCallback(callback: RenderCallback): void;
+    registerManualRenderFunction(func: ManualRenderFunction): void;
     releaseAllRenderersExceptCurrent(): void;
 }
 
 export function useRenderer3D() {
-    let renderCallback: CallableFunction = () => { };
-    let manualRenderFunc: CallableFunction | null = null;
-    let scene: THREE.Scene | null = null;
-    let clock: THREE.Clock = new THREE.Clock();
-    let renderInstance: RendererInstance | null = null;
+    function initRenderer3D(mode: RenderMode = "continuous"): Renderer3D {
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0, 0, 0);
 
-    function registerRenderCallback(callback: CallableFunction) {
-        renderCallback = callback;
-    }
+        const view: RenderView = {
+            scene,
+            camera: new THREE.PerspectiveCamera(),
+            mode,
+            renderCallback: null,
+            manualRenderFunction: null,
+        };
+        let renderInstance: RendererInstance | null = null;
 
-    function registerManualRenderFunction(func: CallableFunction) {
-        manualRenderFunc = func;
-    }    
-
-    function releaseAllRenderersExceptCurrent() {
-        if (renderInstance) {
-            RendererManager.releaseAllExcept(renderInstance);
+        // The pool may have taken the renderer back and lent it to another view.
+        function getInstance(): RendererInstance | null {
+            return renderInstance?.isShowing(view) ? renderInstance : null;
         }
-    }
 
-    function startRendering(parent: HTMLElement, cameraController: CameraController): RendererInstance | null {
-        if (scene === null) {
-            return null;
+        function registerRenderCallback(callback: RenderCallback) {
+            view.renderCallback = callback;
         }
-        
-        renderInstance = RendererManager.acquireInstance(parent, scene, cameraController.camera);
-        if (renderInstance !== null) {
-            renderInstance.registerRenderCallback(renderCallback);
-            if (manualRenderFunc) {
-                renderInstance.registerManualRenderFunction(manualRenderFunc);
+
+        function registerManualRenderFunction(func: ManualRenderFunction) {
+            view.manualRenderFunction = func;
+        }
+
+        function releaseAllRenderersExceptCurrent() {
+            const instance = getInstance();
+            if (instance) {
+                RendererManager.releaseAllExcept(instance);
             }
         }
 
-        return renderInstance;
-    }
+        function startRendering(parent: HTMLElement, cameraController: CameraController) {
+            if (getInstance()) {
+                return;
+            }
 
-    function stopRendering() {
-        if (renderInstance !== null) {
-            renderInstance.release();
+            view.camera = cameraController.camera;
+            renderInstance = RendererManager.acquireInstance(parent, view);
+        }
+
+        function stopRendering() {
+            getInstance()?.release();
             renderInstance = null;
         }
-    }
 
-    function getRenderer(): THREE.WebGLRenderer | null {
-        return renderInstance?.renderer || null;
-    }
+        function invalidate(updateShadows = false) {
+            getInstance()?.invalidate(updateShadows);
+        }
 
-    function initRenderer3D(): Renderer3D {
-        // Scene
-        scene = new THREE.Scene();
-        scene.background = new THREE.Color(0, 0, 0);
+        function getRenderer(): THREE.WebGLRenderer | null {
+            return getInstance()?.renderer ?? null;
+        }
 
         function dispose() {
             stopRendering();
 
-            if (scene) {
-                scene.traverse((obj) => {
-                    if (
-                        obj instanceof THREE.Mesh ||
-                        obj instanceof THREE.Line ||
-                        obj instanceof THREE.Points
-                    ) {
-                        obj.geometry.dispose();
-                    }
-                    if (
-                        obj instanceof THREE.Mesh ||
-                        obj instanceof THREE.Line ||
-                        obj instanceof THREE.Points
-                    ) {
-                        const material = obj.material;
+            scene.traverse((obj) => {
+                if (
+                    obj instanceof THREE.Mesh ||
+                    obj instanceof THREE.Line ||
+                    obj instanceof THREE.Points
+                ) {
+                    obj.geometry.dispose();
 
-                        if (Array.isArray(material)) {
-                            material.forEach(m => m.dispose());
-                        } else {
-                            material.dispose();
-                        }
+                    const material = obj.material;
+                    if (Array.isArray(material)) {
+                        material.forEach(m => m.dispose());
+                    } else {
+                        material.dispose();
                     }
-                });
-            }
+                }
+            });
         }
 
         return {
-            scene, clock, dispose, startRendering,
-            stopRendering, getRenderer, registerRenderCallback, registerManualRenderFunction, releaseAllRenderersExceptCurrent,
+            scene, dispose, startRendering, stopRendering, invalidate, getRenderer,
+            registerRenderCallback, registerManualRenderFunction, releaseAllRenderersExceptCurrent,
         };
     }
 

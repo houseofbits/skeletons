@@ -14,7 +14,6 @@ import { useRenderer3D } from "@src/composables/Renderer3D";
 import usePivotRotation from "@src/composables/PivotRotation";
 import { boneMaterial, boneHilightMaterial, boneDarkMaterial } from "@src/helpers/Materials";
 import { useCameraController } from "@src/composables/CameraController";
-import gsap from "gsap";
 
 const { initRenderer3D } = useRenderer3D();
 
@@ -42,6 +41,7 @@ let action = null;
 let targetTimeScale = 0
 const MATERIAL_FADE_SPEED = 1.5 // timescale units per second
 const TIMESCALE_FADE_SPEED = 2.0 // timescale units per second
+const CAMERA_FOLLOW_SPEED = 4.0
 
 let targetOpacity = 1;
 
@@ -55,47 +55,20 @@ watch(
   }
 );
 
-watch(
-  () => props.cameraPos,
-  (pos) => {
-    if (CAMERA_REPOS_ENABLED) {
-      return;
-    }
+// Ease towards the requested camera, which changes every frame while it is blending.
+function followCamera(delta) {
+  if (CAMERA_REPOS_ENABLED) {
+    return;
+  }
 
-    gsap.to(cameraController.camera.position, {
-      x: pos.x,
-      y: pos.y,
-      z: pos.z,
-      duration: 1,
-      ease: "power2.out",
-      onUpdate: () => {
-        cameraController.controls.update();
-      },
-    });
-  },
-  {deep: true}
-);
-
-watch(
-  () => props.cameraTarget,
-  (pos) => {
-    if (CAMERA_REPOS_ENABLED) {
-      return;
-    }
-
-    gsap.to(cameraController.controls.target, {
-      x: pos.x,
-      y: pos.y,
-      z: pos.z,
-      duration: 1,
-      ease: "power2.out",
-      onUpdate: () => {
-        cameraController.controls.update();
-      },
-    });
-  },
-  {deep: true}
-);
+  const { damp } = THREE.MathUtils;
+  const { camera, controls } = cameraController;
+  for (const axis of ["x", "y", "z"]) {
+    camera.position[axis] = damp(camera.position[axis], props.cameraPos[axis], CAMERA_FOLLOW_SPEED, delta);
+    controls.target[axis] = damp(controls.target[axis], props.cameraTarget[axis], CAMERA_FOLLOW_SPEED, delta);
+  }
+  controls.update();
+}
 
 function logCamera() {
   if (CAMERA_REPOS_ENABLED) {
@@ -132,6 +105,8 @@ onMounted(() => {
   render3d = initRenderer3D();
 
   render3d.registerRenderCallback((delta) => {
+    followCamera(delta);
+
     if (mixer) {
       mixer.update(delta);
 
