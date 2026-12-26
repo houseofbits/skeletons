@@ -125,7 +125,7 @@ onMounted(async () => {
 
   const viewDef = getViewDef(window.location.href);
   currentRouteName.value = viewDef?.name ?? null;
-  const assets = viewDef?.assets ?? { critical: [], background: [] };
+  const assets = viewDef?.assets ?? { critical: [], animations: [], background: [] };
   if (viewDef?.view) {
     currentComponent.value = markRaw(viewDef?.view);
   }

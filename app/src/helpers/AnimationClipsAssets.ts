@@ -43,5 +43,6 @@ export default {
     // ['catLeg', '/models/optimized/cat-foot.glb']    
 
     ],
+    animations: [],
     background: [],
 } satisfies ScreenAssets;

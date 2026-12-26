@@ -3,7 +3,7 @@ import MainModels from "@src/helpers/MainModels";
 
 export default {
     critical: MainModels,
-    background: [
+    animations: [
         ['catScene', '/models/cat-fall-scene.FBX'],
         ['catFall', '/models/catFall_03.fbx'],
 
@@ -13,4 +13,5 @@ export default {
         ['owlNeckScene', '/models/owl-neck-scene.glb'],
         ['owlNeck', '/models/optimized/owl-neck-animated.glb'],
     ],
+    background: [],
 } satisfies ScreenAssets;

@@ -3,7 +3,7 @@ import MainModels from "@src/helpers/MainModels";
 
 export default {
     critical: MainModels,
-    background: [
+    animations: [
         ['dogScene', '/models/dog-scene.FBX'],
         ['dogBreathing', '/models/optimized/dog-panting.glb'],
 
@@ -22,8 +22,9 @@ export default {
         ['bearLeg', '/models/optimized/bear-leg.glb'],
         ['catLegScene', '/models/cat-scene.glb'],
         ['catLeg', '/models/optimized/cat-foot.glb'],
-
-        // Limbs animation. Not shown yet, so it loads after everything else.
+    ],
+    background: [
+        // Limbs animation. Not shown yet, so startup doesn't wait for it.
         ['batLimbsScene', '/models/optimized/limbs/bat-scene.glb'],
         ['whaleLimbsScene', '/models/optimized/limbs/whale-scene.glb'],
         ['horseLimbsScene', '/models/optimized/limbs/horse-scene.glb'],

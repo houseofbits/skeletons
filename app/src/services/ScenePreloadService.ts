@@ -10,13 +10,15 @@ export type ModelTuple = readonly [string, string];
 export type Models = readonly ModelTuple[];
 
 export interface ScreenAssets {
-    /** Needed before the screen can be shown. */
+    /** Startup fails without these. */
     critical: Models;
+    /** Also loaded before the screen is shown, so visitors never wait. One that fails is left out. */
+    animations: Models;
     /** Loaded in this order once the screen is showing. */
     background: Models;
 }
 
-/** Few enough that the first animations in the list are not slowed down by the last. */
+/** Kept low, so parsing models does not get in the way of the visitor. */
 const BACKGROUND_CONCURRENCY = 2;
 
 class ScenePreloadService {
@@ -49,29 +51,26 @@ class ScenePreloadService {
         return keys.every((key) => this.loadedKeys.has(key));
     }
 
-    private async preload({ critical, background }: ScreenAssets) {
+    private async preload({ critical, animations, background }: ScreenAssets) {
         this.log("Starting asset preloading...");
 
         let loaded = 0;
-        const results = await Promise.all(
-            critical.map(async (asset) => {
-                const isLoaded = await this.preloadAsset(asset);
-                if (isLoaded) {
-                    loaded++;
-                    this.progress.value = Math.round((loaded / critical.length) * 100);
-                }
-
-                return isLoaded;
+        const startupAssets = [...critical, ...animations];
+        await Promise.all(
+            startupAssets.map(async (asset) => {
+                await this.preloadAsset(asset);
+                loaded++;
+                this.progress.value = Math.round((loaded / startupAssets.length) * 100);
             })
         );
 
-        if (results.includes(false)) {
+        if (!this.areLoaded(critical.map(([key]) => key))) {
             this.failed.value = true;
             return;
         }
 
         this.ready.value = true;
-        this.log("All critical assets loaded.");
+        this.log("Startup assets loaded.");
 
         const queue = [...background];
         const loadNext = async () => {

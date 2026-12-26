@@ -3,11 +3,12 @@ import MainModels from "@src/helpers/MainModels";
 
 export default {
     critical: MainModels,
-    background: [
+    animations: [
         ['sharkScene', '/models/shark-scene.glb'],
         ['sharkJaw', '/models/optimized/shark-animation.glb'],
 
         ['parrotScene', '/models/macaw-skull-scene.glb'],
         ['parrotAnimation', '/models/optimized/macaw-skull-animation.glb'],
     ],
+    background: [],
 } satisfies ScreenAssets;
