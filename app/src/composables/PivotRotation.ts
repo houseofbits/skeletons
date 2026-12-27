@@ -18,8 +18,9 @@ export default function usePivotRotation(domElement: HTMLBaseElement) {
 
       return;
     }
-    // Follow the first finger only, or the model jumps between them.
-    if (dragging) return;
+    // Follow the first finger only, or the model jumps between them. A new primary pointer means
+    // that no other finger is down, so the end of the previous drag was missed.
+    if (dragging && !e.isPrimary) return;
 
     dragging = true;
     draggingPointerId = e.pointerId;

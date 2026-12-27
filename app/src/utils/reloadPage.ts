@@ -1,30 +1,41 @@
-import { retry, wait } from "@src/utils/retry";
+import { fetchWithTimeout } from "@src/utils/fetchWithTimeout";
+import { retry } from "@src/utils/retry";
 
 const STORAGE_KEY = "last-recovery-reload";
-const MIN_INTERVAL_MS = 5 * 60 * 1000;
+const MIN_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 let isScheduled = false;
 
 /**
- * Last resort when the app can't repair itself. Waits until the server responds, so the
- * exhibit isn't replaced by a browser error page, and never reloads in a tight loop.
+ * Last resort when the app can't repair itself. Reloads at most once a day, so a fault that
+ * a reload doesn't fix can't keep restarting the exhibit. Waits until the server responds, so
+ * the exhibit isn't replaced by a browser error page, and gives up if `isNeeded` turns false.
  */
-export async function reloadPage(reason: string) {
+export async function reloadPage(reason: string, isNeeded: () => boolean) {
     if (isScheduled) {
         return;
     }
+
+    const sinceLast = Date.now() - Number(sessionStorage.getItem(STORAGE_KEY) ?? 0);
+    if (sinceLast < MIN_INTERVAL_MS) {
+        console.error(`Not reloading again within a day: ${reason}`);
+        return;
+    }
+
     isScheduled = true;
     console.error(`Reloading the page: ${reason}`);
 
-    const sinceLast = Date.now() - Number(sessionStorage.getItem(STORAGE_KEY) ?? 0);
-    await wait(Math.max(0, MIN_INTERVAL_MS - sinceLast));
-
     await retry(async () => {
-        const response = await fetch(window.location.href, { cache: "no-store" });
-        if (!response.ok) {
-            throw new Error(`Server responded with ${response.status}`);
+        if (isNeeded()) {
+            await fetchWithTimeout(window.location.href, { cache: "no-store" });
         }
     });
+
+    if (!isNeeded()) {
+        console.log("Recovered, the page is not reloaded.");
+        isScheduled = false;
+        return;
+    }
 
     sessionStorage.setItem(STORAGE_KEY, String(Date.now()));
     window.location.reload();

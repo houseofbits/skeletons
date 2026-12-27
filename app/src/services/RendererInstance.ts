@@ -33,6 +33,9 @@ const FREE_MEMORY_DELAY_MS = 1000;
 /** Browsers restore lost contexts within a second or two, if at all. */
 const CONTEXT_RESTORE_TIMEOUT_MS = 10000;
 
+/** Contexts that are lost and not restored yet. */
+const lostContexts = new Set<RendererInstance>();
+
 export default class RendererInstance {
     readonly id: number;
     isActive = false;
@@ -155,14 +158,16 @@ export default class RendererInstance {
     }
 
     private handleContextLost = () => {
+        lostContexts.add(this);
         clearTimeout(this.contextLostTimer);
         this.contextLostTimer = setTimeout(
-            () => reloadPage("a graphics context was not restored"),
+            () => reloadPage("a graphics context was not restored", () => lostContexts.size > 0),
             CONTEXT_RESTORE_TIMEOUT_MS
         );
     };
 
     private handleContextRestored = () => {
+        lostContexts.delete(this);
         clearTimeout(this.contextLostTimer);
         this.invalidate(true);
     };

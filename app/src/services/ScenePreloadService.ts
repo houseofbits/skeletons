@@ -4,7 +4,8 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { reactive, ref } from "vue";
 import { assetUrl } from "@src/utils/assetUrl";
-import { retry } from "@src/utils/retry";
+import { fetchWithTimeout } from "@src/utils/fetchWithTimeout";
+import { retry, wait } from "@src/utils/retry";
 import { unpackScene } from "@src/utils/packedScene";
 
 export type ModelTuple = readonly [string, string];
@@ -13,7 +14,7 @@ export type Models = readonly ModelTuple[];
 export interface ScreenAssets {
     /** Retried until they load, because the app is useless without them. */
     critical: Models;
-    /** Also loaded before the screen is shown, so visitors never wait. One that keeps failing is left out. */
+    /** Also loaded before the screen is shown, so visitors never wait. One that fails is left out until it loads. */
     animations: Models;
     /** Loaded in this order once the screen is showing. */
     background: Models;
@@ -22,6 +23,9 @@ export interface ScreenAssets {
 /** Kept low, so parsing models does not get in the way of the visitor. */
 const BACKGROUND_CONCURRENCY = 2;
 const OPTIONAL_ATTEMPTS = 5;
+const MISSING_RETRY_MS = 30000;
+/** Enough to see what went wrong, without filling the page during a long outage. */
+const MAX_LOG_LINES = 200;
 
 class ScenePreloadService {
     private manager: THREE.LoadingManager;
@@ -59,8 +63,11 @@ class ScenePreloadService {
 
         let loaded = 0;
         const total = critical.length + animations.length;
+        const missing: ModelTuple[] = [];
         const loadStartupAsset = async (asset: ModelTuple, attempts: number) => {
-            await this.preloadAsset(asset, attempts);
+            if (!await this.preloadAsset(asset, attempts)) {
+                missing.push(asset);
+            }
             loaded++;
             this.progress.value = Math.round((loaded / total) * 100);
         };
@@ -72,6 +79,8 @@ class ScenePreloadService {
         this.ready.value = true;
         this.log("Startup assets loaded.");
 
+        missing.forEach((asset) => this.loadMissingAsset(asset));
+
         const queue = [...background];
         const loadNext = async () => {
             for (let asset = queue.shift(); asset; asset = queue.shift()) {
@@ -81,7 +90,15 @@ class ScenePreloadService {
         await Promise.all(Array.from({ length: BACKGROUND_CONCURRENCY }, loadNext));
     }
 
-    private async preloadAsset([key, path]: ModelTuple, attempts: number): Promise<void> {
+    /** The exhibit runs for months, so an outage at startup must not leave an animation out for good. */
+    private async loadMissingAsset(asset: ModelTuple) {
+        do {
+            await wait(MISSING_RETRY_MS);
+        } while (!await this.preloadAsset(asset, 1));
+    }
+
+    /** Returns whether the asset was loaded. */
+    private async preloadAsset([key, path]: ModelTuple, attempts: number): Promise<boolean> {
         const url = assetUrl(path);
         try {
             const model = await retry(() => this.loadAsset(url), attempts, (e) => {
@@ -94,8 +111,12 @@ class ScenePreloadService {
                 throw new Error("unrecognized file extension");
             }
             this.storeAsset(key, model);
+
+            return true;
         } catch (e) {
             console.error(`Continuing without ${url}`, e);
+
+            return false;
         }
     }
 
@@ -105,10 +126,7 @@ class ScenePreloadService {
             model = await this.loadFBXFromArrayBuffer(data);
         }
         if (ext === 'glb') {
-            const scene = await this.loadGLBFromArrayBuffer(data);
-            if (scene) {
-                model = this.getGltfModel(scene);
-            }
+            model = this.getGltfModel(await this.loadGLBFromArrayBuffer(data));
         }
 
         if (model) {
@@ -121,21 +139,17 @@ class ScenePreloadService {
     private async loadAsset(url: string): Promise<null | THREE.Group | GLTF> {
         const ext = this.getExtension(url);
 
-        let model = null;
-
-        if (ext === 'fbx') {
-            this.log(`Loading: ${url}`);
-
-            model = await this.fbxLoader.loadAsync(url);
+        if (ext !== 'fbx' && ext !== 'glb') {
+            return null;
         }
 
-        if (ext === 'glb') {
-            this.log(`Loading: ${url}`);
+        this.log(`Loading: ${url}`);
+        const data = await fetchWithTimeout(url);
+        const basePath = THREE.LoaderUtils.extractUrlBase(url);
 
-            model = this.getGltfModel(await this.gltfLoader.loadAsync(url));
-        }
-
-        return model;
+        return ext === 'fbx'
+            ? this.loadFBXFromArrayBuffer(data, basePath)
+            : this.getGltfModel(await this.loadGLBFromArrayBuffer(data, basePath));
     }
 
     private getGltfModel({ scene, animations }: GLTF): THREE.Group {
@@ -168,16 +182,19 @@ class ScenePreloadService {
 
     private log(message: string) {
         this.logs.value.push(message);
+        if (this.logs.value.length > MAX_LOG_LINES) {
+            this.logs.value.shift();
+        }
     }
 
     private getExtension(filename: string): string {
         return filename.split('.').pop()?.toLowerCase() ?? '';
     }
 
-    private loadFBXFromArrayBuffer(data: ArrayBuffer): Promise<THREE.Group> {
+    private loadFBXFromArrayBuffer(data: ArrayBuffer, basePath = ''): Promise<THREE.Group> {
         return new Promise((resolve, reject) => {
             try {
-                const object = this.fbxLoader.parse(data, '');
+                const object = this.fbxLoader.parse(data, basePath);
                 resolve(object);
             } catch (err) {
                 reject(err);
@@ -185,11 +202,11 @@ class ScenePreloadService {
         });
     }
 
-    private loadGLBFromArrayBuffer(data: ArrayBuffer): Promise<GLTF | null> {
+    private loadGLBFromArrayBuffer(data: ArrayBuffer, basePath = ''): Promise<GLTF> {
         return new Promise((resolve, reject) => {
             this.gltfLoader.parse(
                 data,
-                '',
+                basePath,
                 (gltf) => resolve(gltf),
                 (err) => reject(err)
             );

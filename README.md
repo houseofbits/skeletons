@@ -8,10 +8,16 @@ Requires node version 22
 
 # Running as an exhibit
 
-The app loads everything into memory once, at startup. It retries downloads that fail and
-recovers from graphics resets by itself.
+The web server is on another computer, reached over the museum network. The app loads all
+models and texts into memory once, at startup. Only some fonts are fetched later, when first used.
 
-It can't do that before the page itself has loaded. The script that starts the browser must
+It retries downloads that fail or hang. If an animation still can't be loaded, the exhibit opens
+without it and adds it once the server responds.
+
+It also recovers from graphics resets. Only if the browser doesn't restore the graphics does the
+page reload, at most once in 24 hours. If a view stays black after that, restart the browser.
+
+None of this works before the page itself has loaded. The script that starts the browser must
 wait until the server responds, for example:
 
     until curl -sf -o /dev/null "$APP_URL"; do sleep 2; done
