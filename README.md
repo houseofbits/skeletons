@@ -4,6 +4,8 @@ A museum exhibit about animal skeletons. Visitors rotate 3D skeletons on touch s
 groups of bones and play animations. There are three screens, each 1920×1080, in Latvian and
 English.
 
+![The mammal skeleton on the Mugurkauls screen, with the thoracic vertebrae highlighted in orange](docs/screenshot.jpg)
+
 Built with Vue, three.js and Vite.
 
 ## Run locally
