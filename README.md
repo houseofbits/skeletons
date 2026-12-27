@@ -12,10 +12,12 @@ The web server is on another computer, reached over the museum network. The app 
 models and texts into memory once, at startup. Only some fonts are fetched later, when first used.
 
 It retries downloads that fail or hang. If an animation still can't be loaded, the exhibit opens
-without it and adds it once the server responds.
+without it and adds it once the server responds. The same goes for translation files: until one
+loads, for example because of a typing error in it, its texts show as their key names.
 
 It also recovers from graphics resets. Only if the browser doesn't restore the graphics does the
-page reload, at most once in 24 hours. If a view stays black after that, restart the browser.
+page reload, at most once in 24 hours. If a view stays black after that,
+restart the browser, or it reloads by itself when the 24 hours are over.
 
 None of this works before the page itself has loaded. The script that starts the browser must
 wait until the server responds, for example:

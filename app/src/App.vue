@@ -10,7 +10,7 @@
     </p>
 
     <p class="loader-progress">{{ ScenePreloadService.progress }}%</p>
-    <p v-if="ScenePreloadService.retrying.value" class="loader-progress loader-error">
+    <p v-if="ScenePreloadService.retrying.value || language.isRetryingTranslations()" class="loader-progress loader-error">
       Some files could not be loaded. Trying again...
     </p>
 

@@ -22,8 +22,17 @@ class RendererManager {
         try {
             instance.acquire(parent, view);
         } catch (e) {
-            // Don't let this stop the viewer from being set up. It waits, and is drawn later.
-            console.error("Could not create a WebGL context, trying again later.", e);
+            // Don't let this stop the viewer from being set up.
+            console.error("Could not create a WebGL context.", e);
+
+            const idle = this.findIdleRenderer();
+            if (idle) {
+                idle.acquire(parent, view);
+
+                return idle;
+            }
+
+            // The view waits, and is drawn later.
             this.retryTimer ??= setTimeout(() => {
                 this.retryTimer = null;
                 this.wakeWaiting();
@@ -96,7 +105,18 @@ class RendererManager {
             return instance;
         }
 
-        return free.sort((a, b) => a.lastUsedAt - b.lastUsedAt)[0] ?? null;
+        return this.leastRecentlyUsed(free);
+    }
+
+    /** A free instance that has a working context already. */
+    private findIdleRenderer(): RendererInstance | null {
+        return this.leastRecentlyUsed(this.renderers.filter(
+            r => !r.isActive && r.renderer && !r.renderer.getContext().isContextLost()
+        ));
+    }
+
+    private leastRecentlyUsed(instances: RendererInstance[]): RendererInstance | null {
+        return instances.sort((a, b) => a.lastUsedAt - b.lastUsedAt)[0] ?? null;
     }
 }
 

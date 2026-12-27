@@ -1,5 +1,9 @@
 import HttpService from '@src/services/HttpService';
-import { retry } from '@src/utils/retry';
+import { retry, wait } from '@src/utils/retry';
+
+/** After this many tries the exhibit opens without the file. */
+const STARTUP_ATTEMPTS = 5;
+const MISSING_RETRY_MS = 30000;
 
 const Language = {
     EN: 'en',
@@ -21,6 +25,9 @@ export default class TranslationsService {
     languages: Language[] = [];
     translations: TranslationData = {};
     translationFiles: string[] = [];
+    /** A file failed to load and is being tried again. */
+    isRetrying = false;
+    private missingFiles = new Set<string>();
 
     constructor(languages: Language[], defaultLanguage: Language = Language.LV) {
         this.languages = languages;
@@ -32,15 +39,40 @@ export default class TranslationsService {
         await this.reloadTranslations();
     }
 
+    /** Finishes even if a file can't be loaded. Its texts are added once it can. */
     async reloadTranslations() {
-        const httpService = new HttpService();
-
         await Promise.all(this.translationFiles.map(async (file) => {
-            const data = await retry(() => httpService.get(file), Infinity, (e) => {
-                console.error("Error loading translations from " + file, e);
-            });
-            this.mergeTranslations(data);
+            if (!await this.loadFile(file, STARTUP_ATTEMPTS)) {
+                this.loadMissingFile(file);
+            }
         }));
+    }
+
+    private async loadMissingFile(file: string) {
+        if (this.missingFiles.has(file)) {
+            return;
+        }
+
+        this.missingFiles.add(file);
+        do {
+            await wait(MISSING_RETRY_MS);
+        } while (!await this.loadFile(file, 1));
+        this.missingFiles.delete(file);
+    }
+
+    /** Returns whether the file was loaded. */
+    private async loadFile(file: string, attempts: number): Promise<boolean> {
+        const httpService = new HttpService();
+        try {
+            await retry(async () => this.mergeTranslations(await httpService.get(file)), attempts, (e) => {
+                console.error("Error loading translations from " + file, e);
+                this.isRetrying = true;
+            });
+
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     translate(key: string, language: Language): string {

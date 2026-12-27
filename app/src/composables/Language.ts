@@ -29,11 +29,16 @@ export function useLanguage() {
         return translationService.reloadTranslations();
     }
 
+    function isRetryingTranslations() {
+        return translationService.isRetrying;
+    }
+
     return {
         selectedLanguage,
         selectLanguage,
         loadTranslations,
         reloadTranslations,
+        isRetryingTranslations,
         translate,
         hasTranslation
     }

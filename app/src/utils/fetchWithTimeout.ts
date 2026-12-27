@@ -1,4 +1,30 @@
 const STALL_TIMEOUT_MS = 30000;
+/**
+ * Browsers open about 6 connections to a server and queue the rest. Stay below that, or requests
+ * that only wait for their turn would look stalled.
+ */
+const MAX_CONCURRENT = 4;
+
+let running = 0;
+const queue: Array<() => void> = [];
+
+async function takeSlot(): Promise<void> {
+    if (running < MAX_CONCURRENT) {
+        running++;
+        return;
+    }
+    // The slot is handed over by freeSlot(), so `running` stays the same.
+    await new Promise<void>((resolve) => queue.push(resolve));
+}
+
+function freeSlot() {
+    const next = queue.shift();
+    if (next) {
+        next();
+    } else {
+        running--;
+    }
+}
 
 /**
  * Download a file, and fail if no data arrives for a while. Without this a request that hangs,
@@ -6,6 +32,15 @@ const STALL_TIMEOUT_MS = 30000;
  * Slow downloads are fine as long as they keep moving.
  */
 export async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<ArrayBuffer> {
+    await takeSlot();
+    try {
+        return await download(url, init);
+    } finally {
+        freeSlot();
+    }
+}
+
+async function download(url: string, init: RequestInit): Promise<ArrayBuffer> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const restartTimer = () => {

@@ -1,5 +1,5 @@
 import { fetchWithTimeout } from "@src/utils/fetchWithTimeout";
-import { retry } from "@src/utils/retry";
+import { retry, wait } from "@src/utils/retry";
 
 const STORAGE_KEY = "last-recovery-reload";
 const MIN_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -16,14 +16,18 @@ export async function reloadPage(reason: string, isNeeded: () => boolean) {
         return;
     }
 
+    isScheduled = true;
+
     const sinceLast = Date.now() - Number(sessionStorage.getItem(STORAGE_KEY) ?? 0);
     if (sinceLast < MIN_INTERVAL_MS) {
-        console.error(`Not reloading again within a day: ${reason}`);
-        return;
+        console.error(`Already reloaded in the last 24 hours, waiting: ${reason}`);
+        // The clock may have been set back since the last reload.
+        await wait(Math.min(MIN_INTERVAL_MS - sinceLast, MIN_INTERVAL_MS));
     }
 
-    isScheduled = true;
-    console.error(`Reloading the page: ${reason}`);
+    if (isNeeded()) {
+        console.error(`Reloading the page: ${reason}`);
+    }
 
     await retry(async () => {
         if (isNeeded()) {
