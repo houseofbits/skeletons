@@ -24,8 +24,6 @@ export interface ScreenAssets {
 const BACKGROUND_CONCURRENCY = 2;
 const OPTIONAL_ATTEMPTS = 5;
 const MISSING_RETRY_MS = 30000;
-/** Enough to see what went wrong, without filling the page during a long outage. */
-const MAX_LOG_LINES = 200;
 
 class ScenePreloadService {
     private manager: THREE.LoadingManager;
@@ -38,7 +36,6 @@ class ScenePreloadService {
     private promise: Promise<void> | null = null;
     private loadedKeys = reactive(new Set<string>());
     public progress = ref(0);
-    public logs = ref<string[]>([]);
 
     constructor() {
         this.manager = new THREE.LoadingManager();
@@ -59,7 +56,7 @@ class ScenePreloadService {
     }
 
     private async preload({ critical, animations, background }: ScreenAssets) {
-        this.log("Starting asset preloading...");
+        console.log("Starting asset preloading...");
 
         let loaded = 0;
         const total = critical.length + animations.length;
@@ -77,7 +74,7 @@ class ScenePreloadService {
         ]);
 
         this.ready.value = true;
-        this.log("Startup assets loaded.");
+        console.log("Startup assets loaded.");
 
         missing.forEach((asset) => this.loadMissingAsset(asset));
 
@@ -102,9 +99,7 @@ class ScenePreloadService {
         const url = assetUrl(path);
         try {
             const model = await retry(() => this.loadAsset(url), attempts, (e) => {
-                const message = `Failed to load ${url}: ${e instanceof Error ? e.message : e}`;
-                this.log(message);
-                console.error(message);
+                console.error(`Failed to load ${url}: ${e instanceof Error ? e.message : e}`);
                 this.retrying.value = true;
             });
             if (!model) {
@@ -132,7 +127,7 @@ class ScenePreloadService {
         if (model) {
             this.storeAsset(key, model);
         } else {
-            this.log(`Unrecognized ext: ${ext}`);
+            console.log(`Unrecognized ext: ${ext}`);
         }
     }
 
@@ -143,7 +138,7 @@ class ScenePreloadService {
             return null;
         }
 
-        this.log(`Loading: ${url}`);
+        console.log(`Loading: ${url}`);
         const data = await fetchWithTimeout(url);
         const basePath = THREE.LoaderUtils.extractUrlBase(url);
 
@@ -166,25 +161,18 @@ class ScenePreloadService {
         this.cache.set(key, model);
         this.loadedKeys.add(key);
 
-        this.log(`Cached: ${key}`);
+        console.log(`Cached: ${key}`);
     }
 
     getAsset(name: string) {
         const asset = this.cache.get(name);
         if (!asset) {
-            this.log(`Warning: Asset "${name}" not found in cache.`);
+            console.log(`Warning: Asset "${name}" not found in cache.`);
 
             return null;
         }
 
         return asset;
-    }
-
-    private log(message: string) {
-        this.logs.value.push(message);
-        if (this.logs.value.length > MAX_LOG_LINES) {
-            this.logs.value.shift();
-        }
     }
 
     private getExtension(filename: string): string {

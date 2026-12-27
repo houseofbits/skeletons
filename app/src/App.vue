@@ -3,22 +3,26 @@
     <!-- <RouterView />  -->
     <component v-if="currentComponent" :is="currentComponent" />
     <NavBar />
+    <div v-if="isLogVisible" class="log-window log-overlay">
+      <p class="loader-title">
+        Skeletal Anatomy ({{ currentRouteName }}) {{ pkg.version }}
+      </p>
+      <LogOutput class="log-overlay-output" />
+    </div>
   </div>
   <div v-else class="relative content-1080p">
     <p class="loader-title">
       Skeletal Anatomy ({{ currentRouteName }}) {{ pkg.version }}
     </p>
 
-    <p class="loader-progress">{{ ScenePreloadService.progress }}%</p>
-    <p v-if="ScenePreloadService.retrying.value || language.isRetryingTranslations()" class="loader-progress loader-error">
-      Some files could not be loaded. Trying again...
+    <p class="loader-progress">
+      {{ ScenePreloadService.progress }}%
+      <span v-if="ScenePreloadService.retrying.value || language.isRetryingTranslations()" class="loader-error">
+        Some files could not be loaded. Trying again...
+      </span>
     </p>
 
-    <div class="log-window" ref="terminal">
-      <div v-for="(line, i) in ScenePreloadService.logs.value" :key="i">
-        {{ line }}
-      </div>
-    </div>
+    <LogOutput class="log-window" />
   </div>
   <div class="relative rows">
     <div>
@@ -33,24 +37,26 @@
       <div class="btn btn-secondary mr" @click="language.selectLanguage(Language.EN)">
         EN
       </div>
+      <div class="btn btn-secondary mr" @click="isLogVisible = !isLogVisible">
+        {{ isLogVisible ? "Hide log" : "Show log" }}
+      </div>
+      <div @click="reloadTranslations" class="btn btn-primary mr">Reload translations</div>
     </div>
     <!-- <div v-if="isDev"> -->
     <div>
       <a href="index.html?animation" class="btn btn-primary mr">Model preview</a>
       <a href="index.html?clips" class="btn btn-primary mr">Animation clips</a>
     </div>
-    <div>
-      <div @click="reloadTranslations" class="btn btn-primary mr">Reload translations</div>
-    </div>    
   </div>
 </template>
 
 <script setup lang="ts">
 import TimeoutService from "@src/services/TimeoutService";
-import { onMounted, type Component, ref, markRaw, watch, nextTick } from "vue";
+import { onMounted, type Component, ref, markRaw } from "vue";
 import { useLanguage } from "@src/composables/Language";
 import { Language } from "@src/services/TranslationsService";
 import NavBar from "@src/components/NavBar.vue";
+import LogOutput from "@src/components/LogOutput.vue";
 import ScenePreloadService, {
   type ScreenAssets,
 } from "@src/services/ScenePreloadService";
@@ -75,7 +81,7 @@ const language = useLanguage();
 const currentComponent = ref<Component | null>(null);
 const currentRouteName = ref<string | null>(null);
 const areTranslationsReady = ref(false);
-const terminal = ref<null | HTMLElement>(null);
+const isLogVisible = ref(false);
 
 interface ViewDef {
   name: string;
@@ -137,6 +143,8 @@ onMounted(async () => {
     if (timeout) {
       resetNavigationState();
       language.selectLanguage(Language.LV);
+      // It covers the exhibit, so don't leave it open for visitors.
+      isLogVisible.value = false;
     }
   });
 
@@ -154,17 +162,6 @@ onMounted(async () => {
       console.error("Failed to load translations:", e.message);
     });
 });
-
-watch(
-  () => ScenePreloadService.logs.value,
-  async () => {
-    await nextTick();
-    if (terminal.value) {
-      terminal.value.scrollTop = terminal.value.scrollHeight;
-    }
-  },
-  { deep: true }
-);
 </script>
 
 <style scoped>
@@ -201,12 +198,18 @@ watch(
   bottom: 0;
   left: 0;
   right: 0;
-  overflow-y: auto;
-  color: rgb(255, 255, 255);
-  padding: 8px;
-  font-family: monospace;
-  font-size: 12px;
-  border-radius: 4px;
+}
+
+.log-overlay {
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  background: rgba(7, 7, 7, 0.85);
+}
+
+.log-overlay-output {
+  flex: 1;
+  min-height: 0;
 }
 
 .rows {

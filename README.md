@@ -24,6 +24,12 @@ wait until the server responds, for example:
 
     until curl -sf -o /dev/null "$APP_URL"; do sleep 2; done
 
+The loading screen shows a log of everything the app writes to the browser console, errors
+included. To see it later, press "Show log" below the 1080p exhibit area, next to the test buttons
+(zoom the browser out or use a taller window). It covers the exhibit until "Hide log" is pressed or
+nobody has touched the screen for 3 minutes. The last 5000 lines are kept in the browser, so they
+survive reloads and restarts.
+
 Add `&perf=true` to the URL to show rendering statistics.
 
 ----

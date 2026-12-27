@@ -158,6 +158,7 @@ export default class RendererInstance {
     }
 
     private handleContextLost = () => {
+        console.error("A graphics context was lost.");
         lostContexts.add(this);
         clearTimeout(this.contextLostTimer);
         this.contextLostTimer = setTimeout(
