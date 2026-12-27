@@ -180,50 +180,5 @@ Add `&perf=true` to the URL to show rendering statistics.
 
 ### Active points
 
-Available keys
-* title
-* text
-* imageUrl
-
-screen1
-* fish.activePoints.spine1
-* fish.activePoints.spine2
-* jackal.activePoints.spine1
-* jackal.activePoints.spine2
-* lizard.activePoints.spine1
-
-screen2
-* bird.activePoints.skull1
-* fish.activePoints.skull1
-* fish.activePoints.skull2
-* fish.activePoints.skull3
-* fish.activePoints.skull4
-* frog.activePoints.skull1
-* jackal.activePoints.skull1
-* jackal.activePoints.skull2
-* jackal.activePoints.skull3
-* lizard.activePoints.skull1
-* lizard.activePoints.skull2
-* lizard.activePoints.skull3
-
-screen3_1
-* bird.activePoints.ribs1
-* bird.activePoints.ribs2
-* fish.activePoints.ribs1
-* jackal.activePoints.ribs1
-* lizard.activePoints.ribs1
-* lizard.activePoints.ribs2
-
-screen3_2
-* bird.activePoints.limbs1
-* bird.activePoints.limbs2
-* fish.activePoints.limbs1
-* frog.activePoints.limbs1
-* frog.activePoints.limbs2
-* jackal.activePoints.limbs1
-* jackal.activePoints.limbs2
-* jackal.activePoints.limbs3
-* jackal.activePoints.limbs4
-* lizard.activePoints.limbs1
-* lizard.activePoints.limbs2
-* lizard.activePoints.limbs3
+See [ACTIVE_POINTS.md](ACTIVE_POINTS.md) for how to add texts and images, and for the names of all
+points.

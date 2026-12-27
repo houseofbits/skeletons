@@ -3,7 +3,7 @@
     <div class="window">
       <img
         v-if="hasTranslation(point.translationKey + '.imageUrl')"
-        :src="point.translationKey + '.imageUrl'"
+        :src="assetUrl(translate(point.translationKey + '.imageUrl'))"
       />
       <div class="text-section">
         <div
@@ -21,6 +21,7 @@
 import { type ActivePoint } from "@src/types/Config";
 import { ref, onMounted } from "vue";
 import { useLanguage } from "@src/composables/Language";
+import { assetUrl } from "@src/utils/assetUrl";
 
 const { translate, hasTranslation } = useLanguage();
 
@@ -89,6 +90,13 @@ onMounted(() => {
     display: flex;
     flex-direction: row;
     border-top: 1px solid rgba(255, 255, 255, 0.1);
+
+    & img {
+      flex-shrink: 0;
+      max-width: 800px;
+      max-height: 600px;
+      object-fit: contain;
+    }
 
     & .text-section {
       display: flex;
