@@ -106,6 +106,7 @@ onMounted(() => {
       padding-bottom: 64px;
       justify-content: center;
       padding-left: 32px;
+      padding-right: 32px;
 
       & .title {
         font-weight: bold;
