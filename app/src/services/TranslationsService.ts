@@ -28,6 +28,7 @@ export default class TranslationsService {
     /** A file failed to load and is being tried again. */
     isRetrying = false;
     private missingFiles = new Set<string>();
+    private textsByFile = new Map<string, object>();
 
     constructor(languages: Language[], defaultLanguage: Language = Language.LV) {
         this.languages = languages;
@@ -64,10 +65,11 @@ export default class TranslationsService {
     private async loadFile(file: string, attempts: number): Promise<boolean> {
         const httpService = new HttpService();
         try {
-            await retry(async () => this.mergeTranslations(await httpService.get(file)), attempts, (e) => {
+            await retry(async () => this.setFileTexts(file, await httpService.get(file)), attempts, (e) => {
                 console.error("Error loading translations from " + file, e);
                 this.isRetrying = true;
             });
+            console.log(`Loaded: ${file}`);
 
             return true;
         } catch {
@@ -99,28 +101,32 @@ export default class TranslationsService {
         return false;
     }
 
-    private mergeTranslations(newData: unknown) {
-        if (typeof newData !== 'object' || newData === null) {
+    /** Replaces the texts of one file, so that texts deleted from it disappear. */
+    private setFileTexts(file: string, data: unknown) {
+        if (typeof data !== 'object' || data === null) {
             throw new Error("Invalid translation data format");
         }
 
-        for (const [key, value] of Object.entries(newData)) {
-            if (typeof value !== 'object' || value === null) {
-                continue;
-            }
+        this.textsByFile.set(file, data);
 
-            this.addTranslation(key, value as Record<Language, string>);
+        // In a fixed order, so the result doesn't depend on which file arrives first.
+        const merged: TranslationData = {};
+        for (const name of this.translationFiles) {
+            for (const [key, value] of Object.entries(this.textsByFile.get(name) ?? {})) {
+                if (typeof value === 'object' && value !== null) {
+                    this.addTranslation(merged, key, value as Record<Language, string>);
+                }
+            }
         }
+        this.translations = merged;
     }
 
-    private addTranslation(key: string, translations: Record<Language, string>) {
-        if (!this.translations[key]) {
-            this.translations[key] = {} as Record<Language, string>;
-        }
+    private addTranslation(target: TranslationData, key: string, translations: Record<Language, string>) {
+        const texts = target[key] ??= {} as Record<Language, string>;
 
         for (const lang of this.languages) {
             if (lang in translations) {
-                this.translations[key][lang] = translations[lang];
+                texts[lang] = translations[lang];
             }
         }
     }
