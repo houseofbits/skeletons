@@ -37,6 +37,8 @@ Options to add to the end of an address:
 | `&debug=true` | Shows all active points, including those without a text |
 | `&perf=true` | Shows rendering statistics, such as frames per second |
 
+Both can also be switched with the [test buttons](#test-buttons-and-log).
+
 ## Build and release
 
 | Command | What it does |
@@ -81,7 +83,7 @@ browser must therefore wait until the server responds, for example:
 ### When nobody uses it
 
 After 3 minutes without a touch, the exhibit returns to its start view and to Latvian, and closes
-the log.
+the log. All points and statistics are hidden too, unless the address turns them on.
 
 ### Checking a new version on the exhibit computer
 
@@ -97,7 +99,9 @@ window.
 |---|---|
 | Mugurkauls, Galvaskauss, Ribas un ekstremitātes | Opens that screen |
 | LV, EN | Changes the language |
-| Show log / Hide log | Shows or hides the log over the exhibit |
+| Show log (switch) | Shows the log over the exhibit |
+| Show all points (switch) | Shows all active points, including those without a text |
+| Show statistics (switch) | Shows rendering statistics, such as frames per second |
 | Reload translations | Loads the texts again, without restarting |
 | Model preview, Animation clips | Opens the test pages |
 

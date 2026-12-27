@@ -3,7 +3,7 @@
     <template v-if="config.activePoints && showActivePoints">
       <template v-for="(point, i) in config.activePoints" :key="point.name">
         <div
-          v-if="hasTranslation(point.translationKey + '.text') || isDebug"
+          v-if="hasTranslation(point.translationKey + '.text') || showAllActivePoints"
           :key="point.name"
           class="active-point"
           :style="getActivePointPositionStyle(i)"
@@ -35,8 +35,9 @@
 </template>
 
 <script setup>
+import { useActivePointDebug } from "@src/composables/ActivePointDebug";
 import gsap from "gsap";
-import { onMounted, onBeforeUnmount, ref, watch, reactive, computed } from "vue";
+import { onMounted, onBeforeUnmount, ref, watch, reactive } from "vue";
 import * as THREE from "three";
 import ScenePreloadService from "@src/services/ScenePreloadService";
 import { useRenderer3D } from "@src/composables/Renderer3D";
@@ -93,9 +94,7 @@ function logCamera() {
   // console.log("Camera target: ", render3d.controls.target);
 }
 
-const isDebug = computed(() => {
-  return window.location.href.includes("debug=true");
-});
+const { showAllActivePoints } = useActivePointDebug();
 
 watch(
   () => props.isVisible,

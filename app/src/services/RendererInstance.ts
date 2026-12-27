@@ -190,7 +190,7 @@ export default class RendererInstance {
         renderer.domElement.addEventListener("webglcontextrestored", this.handleContextRestored);
 
         this.renderer = renderer;
-        PerfMonitor.contextCreated(renderer);
+        PerfMonitor.contextCreated();
 
         return renderer;
     }

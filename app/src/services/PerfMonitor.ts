@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { ref } from "vue";
 
 export interface PerfSnapshot {
     /** Browser animation frames per second. */
@@ -20,9 +21,10 @@ export interface PerfSnapshot {
 
 const SAMPLE_INTERVAL_MS = 1000;
 
-/** Rendering statistics, enabled by adding `perf=true` to the URL. */
+/** Rendering statistics, enabled with `setEnabled()` or by adding `perf=true` to the URL. */
 class PerfMonitor {
-    readonly enabled = new URLSearchParams(window.location.search).get("perf") === "true";
+    private readonly isEnabledByUrl = new URLSearchParams(window.location.search).get("perf") === "true";
+    readonly enabled = ref(false);
 
     private contexts = 0;
     private frames = 0;
@@ -35,12 +37,27 @@ class PerfMonitor {
     private lastFrameAt = 0;
     private sampleStart = 0;
     private overlay: HTMLElement | null = null;
+    private rafId = 0;
 
-    start() {
-        if (!this.enabled || this.overlay) {
+    /** Turns the statistics on or off, as the URL says. */
+    reset() {
+        this.setEnabled(this.isEnabledByUrl);
+    }
+
+    setEnabled(enabled: boolean) {
+        if (enabled === this.enabled.value) {
             return;
         }
 
+        this.enabled.value = enabled;
+        if (!enabled) {
+            cancelAnimationFrame(this.rafId);
+            this.overlay?.remove();
+            this.overlay = null;
+            return;
+        }
+
+        this.clearCounters();
         this.overlay = document.createElement("pre");
         this.overlay.style.cssText =
             "position:fixed;top:0;right:0;z-index:10000;margin:0;padding:8px;" +
@@ -48,22 +65,17 @@ class PerfMonitor {
         document.body.appendChild(this.overlay);
 
         this.sampleStart = this.lastFrameAt = performance.now();
-        requestAnimationFrame(this.tick);
+        this.rafId = requestAnimationFrame(this.tick);
     }
 
-    contextCreated(renderer: THREE.WebGLRenderer) {
-        if (!this.enabled) {
-            return;
-        }
-
+    contextCreated() {
         this.contexts++;
-        // Reset by hand in measure(): the automatic reset drops the shadow passes.
-        renderer.info.autoReset = false;
     }
-
 
     measure(renderer: THREE.WebGLRenderer, render: () => void) {
-        if (!this.enabled) {
+        // Reset by hand below: the automatic reset drops the shadow passes.
+        renderer.info.autoReset = !this.enabled.value;
+        if (!this.enabled.value) {
             render();
             return;
         }
@@ -79,7 +91,7 @@ class PerfMonitor {
     }
 
     private tick = (now: number) => {
-        requestAnimationFrame(this.tick);
+        this.rafId = requestAnimationFrame(this.tick);
 
         this.frames++;
         this.worstFrameMs = Math.max(this.worstFrameMs, now - this.lastFrameAt);
@@ -91,6 +103,11 @@ class PerfMonitor {
             this.sampleStart = now;
         }
     };
+
+    private clearCounters() {
+        this.frames = this.renders = this.triangles = this.drawCalls = 0;
+        this.pixels = this.cpuMs = this.worstFrameMs = 0;
+    }
 
     private publish(seconds: number) {
         const snapshot: PerfSnapshot = {
@@ -104,8 +121,7 @@ class PerfMonitor {
             contexts: this.contexts,
         };
 
-        this.frames = this.renders = this.triangles = this.drawCalls = 0;
-        this.pixels = this.cpuMs = this.worstFrameMs = 0;
+        this.clearCounters();
 
         if (this.overlay) {
             this.overlay.textContent = Object.entries(snapshot)

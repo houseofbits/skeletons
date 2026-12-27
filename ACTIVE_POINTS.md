@@ -8,7 +8,8 @@ need to do is add texts to the translation files.
 
 ## 1. Find the point
 
-To see all points, including those without a text, add `&debug=true` to the address:
+To see all points, including those without a text, turn on **Show all points** below the exhibit area,
+or add `&debug=true` to the address:
 
     index.html?screen1&debug=true
 
@@ -72,9 +73,9 @@ one, because only the last of two identical names is used.
 
 1. Save the file and press **Reload translations** below the exhibit area. To see the button, zoom
    the browser out or use a window taller than 1080 px.
-2. Open the animal without `debug=true` and tap the point. Check both languages.
+2. Turn **Show all points** off, open the animal and tap the point. Check both languages.
 
-If nothing changed, press **Show log**. A typing error in the file appears there as
+If nothing changed, turn on **Show log**. A typing error in the file appears there as
 `Error loading translations from …`, and the old texts stay until it is fixed.
 A wrong image path appears as `Failed to load …`.
 

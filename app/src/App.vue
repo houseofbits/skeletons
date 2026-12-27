@@ -31,15 +31,20 @@
       <a href="index.html?screen3" class="btn btn-primary mr">Ribas un ekstremitātes</a>
       <!-- <a href="animation" class="btn btn-primary mr">Animation test</a> -->
 
-      <div class="btn btn-secondary mr" @click="language.selectLanguage(Language.LV)">
-        LV
+      <div class="btn-group mr">
+        <div
+          v-for="lang in [Language.LV, Language.EN]"
+          :key="lang"
+          class="btn btn-secondary"
+          :class="{ 'is-selected': language.selectedLanguage.value === lang }"
+          @click="language.selectLanguage(lang)"
+        >
+          {{ lang.toUpperCase() }}
+        </div>
       </div>
-      <div class="btn btn-secondary mr" @click="language.selectLanguage(Language.EN)">
-        EN
-      </div>
-      <div class="btn btn-secondary mr" @click="isLogVisible = !isLogVisible">
-        {{ isLogVisible ? "Hide log" : "Show log" }}
-      </div>
+      <ToggleSwitch v-model="isLogVisible" class="switch">Show log</ToggleSwitch>
+      <ToggleSwitch v-model="showAllActivePoints" class="switch">Show all points</ToggleSwitch>
+      <ToggleSwitch v-model="isPerfVisible" class="switch">Show statistics</ToggleSwitch>
       <div @click="reloadTranslations" class="btn btn-primary mr">Reload translations</div>
     </div>
     <!-- <div v-if="isDev"> -->
@@ -52,10 +57,13 @@
 
 <script setup lang="ts">
 import TimeoutService from "@src/services/TimeoutService";
-import { onMounted, type Component, ref, markRaw } from "vue";
+import PerfMonitor from "@src/services/PerfMonitor";
+import { useActivePointDebug } from "@src/composables/ActivePointDebug";
+import { computed, onMounted, type Component, ref, markRaw } from "vue";
 import { useLanguage } from "@src/composables/Language";
 import { Language } from "@src/services/TranslationsService";
 import NavBar from "@src/components/NavBar.vue";
+import ToggleSwitch from "@src/components/ToggleSwitch.vue";
 import LogOutput from "@src/components/LogOutput.vue";
 import ScenePreloadService, {
   type ScreenAssets,
@@ -82,6 +90,11 @@ const currentComponent = ref<Component | null>(null);
 const currentRouteName = ref<string | null>(null);
 const areTranslationsReady = ref(false);
 const isLogVisible = ref(false);
+const { showAllActivePoints, resetActivePointDebug } = useActivePointDebug();
+const isPerfVisible = computed({
+  get: () => PerfMonitor.enabled.value,
+  set: (isOn) => PerfMonitor.setEnabled(isOn),
+});
 
 interface ViewDef {
   name: string;
@@ -143,8 +156,10 @@ onMounted(async () => {
     if (timeout) {
       resetNavigationState();
       language.selectLanguage(Language.LV);
-      // It covers the exhibit, so don't leave it open for visitors.
+      // Don't leave these on for visitors, unless the URL asks for them.
       isLogVisible.value = false;
+      resetActivePointDebug();
+      PerfMonitor.reset();
     }
   });
 
@@ -171,6 +186,10 @@ onMounted(async () => {
 
 .btn {
   margin-top: 8px;
+}
+
+.switch {
+  margin: 8px 16px 0 8px;
 }
 
 .loader-title {
@@ -215,5 +234,11 @@ onMounted(async () => {
 .rows {
   display: flex;
   flex-direction: column;
+}
+
+.rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 </style>

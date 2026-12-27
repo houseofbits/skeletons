@@ -12,7 +12,7 @@ AppLog.start()
 const app = createApp(App)
 
 app.mount('#app')
-PerfMonitor.start()
+PerfMonitor.reset()
 
 console.log(pkg.name, pkg.version);
 
