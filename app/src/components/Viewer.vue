@@ -3,7 +3,7 @@
     <template v-if="config.activePoints && showActivePoints">
       <template v-for="(point, i) in config.activePoints" :key="point.name">
         <div
-          v-if="hasTranslation(point.translationKey + '.text') || isDebug"
+          v-if="hasTranslation(point.translationKey + '.text') || showAllActivePoints"
           :key="point.name"
           class="active-point"
           :style="getActivePointPositionStyle(i)"
@@ -35,11 +35,10 @@
 </template>
 
 <script setup>
+import { useActivePointDebug } from "@src/composables/ActivePointDebug";
 import gsap from "gsap";
-import { onMounted, onBeforeUnmount, ref, watch, reactive, computed } from "vue";
+import { onMounted, onBeforeUnmount, ref, watch, reactive } from "vue";
 import * as THREE from "three";
-import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import ScenePreloadService from "@src/services/ScenePreloadService";
 import { useRenderer3D } from "@src/composables/Renderer3D";
 import Sidebar from "@src/components/Sidebar.vue";
@@ -48,7 +47,6 @@ import { toScreenPosition } from "@src/utils/utils3d";
 import usePivotRotation from "@src/composables/PivotRotation";
 import { useNavigationState } from "@src/composables/NavigationState";
 import { useCameraController } from "@src/composables/CameraController";
-import RendererManager from "../services/RendererManager";
 import ActivePointInfo from "@src/components/ActivePointInfo.vue";
 import RotationIcon from "@src/components/RotationIcon.vue";
 import { useLanguage } from "@src/composables/Language";
@@ -96,9 +94,7 @@ function logCamera() {
   // console.log("Camera target: ", render3d.controls.target);
 }
 
-const isDebug = computed(() => {
-  return window.location.href.includes("debug=true");
-});
+const { showAllActivePoints } = useActivePointDebug();
 
 watch(
   () => props.isVisible,
@@ -130,17 +126,6 @@ watch(
   () => props.config,
   (config, prevConfig) => {
     resetHilightedBoneMeshesInstantFromConfig(prevConfig);
-  }
-);
-
-watch(
-  () => props.iconCameraConfigType,
-  (value) => {
-    if (props.isActive) {
-      return;
-    }
-
-    setIconCameraPosition();
   }
 );
 
@@ -196,7 +181,10 @@ function resetHilightedBoneMeshesInstantFromConfig(config) {
   for (const activePoint of config.hilightedBones) {
     for (const meshName of activePoint.meshes) {
       const mesh = render3d.scene.getObjectByName(meshName);
-      mesh?.material.color.set(originalBoneMaterialColor);
+      if (mesh) {
+        gsap.killTweensOf(mesh.material.color);
+        mesh.material.color.set(originalBoneMaterialColor);
+      }
     }
   }
   render3d.invalidate();
@@ -210,6 +198,9 @@ watch(
 
     if (newVal) {
       isRotationIconActive.value = true;
+      if (pivot) {
+        gsap.killTweensOf(pivot.rotation);
+      }
 
       render3d.releaseAllRenderersExceptCurrent();
 
@@ -256,29 +247,6 @@ watch(
     }
   }
 );
-
-function getActivePointText(i) {
-  return props.config.hilightedBones[i]?.text ?? "undefined";
-}
-
-function prepareActivePoints() {
-  activePointPositions.value = [];
-  if (props.config.hilightedBones.length === 0) {
-    return;
-  }
-
-  for (const activePoint of props.config.hilightedBones) {
-    const pointGroup = render3d.scene.getObjectByName(activePoint.name);
-    if (pointGroup) {
-      const point = toScreenPosition(
-        pointGroup,
-        render3d.camera,
-        render3d.renderer
-      );
-      activePointPositions.value.push(point);
-    }
-  }
-}
 
 function prepareMeshMaterials() {
   if (props.config.hilightedBones?.length > 0) {

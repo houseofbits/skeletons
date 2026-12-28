@@ -79,6 +79,7 @@ export default {
         },
     ],
     animationComponent: ViewerFoot,
+    animationAssets: ['bearLegScene', 'bearLeg', 'horseLegScene', 'horseLeg', 'catLegScene', 'catLeg'],
     animationTitle: 'jackal.movement_types_animation_title',
     animationPlaceholderUrl: '/img/foot_animation.png',
     activePoints: [

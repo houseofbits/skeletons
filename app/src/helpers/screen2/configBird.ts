@@ -46,6 +46,7 @@ export default {
         },
     ],
     animationComponent: ViewerParrot,
+    animationAssets: ['parrotScene', 'parrotAnimation'],
     animationTitle: 'bird.parrot_beak_animation_title',    
     animationPlaceholderUrl: '/img/parrot-animation-thumb.png',    
 } as const;

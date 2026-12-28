@@ -1,10 +1,15 @@
 import RendererInstance, { type RenderView } from "./RendererInstance";
 
+/** How long to wait after the browser refused to create a WebGL context. */
+const CREATE_RETRY_MS = 10000;
+
 class RendererManager {
     /** Browsers drop the oldest context when there are more than 16. */
     private static readonly MAX_RENDERERS = 16;
 
     private renderers: Array<RendererInstance> = [];
+    private waiting = new Set<() => void>();
+    private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     acquireInstance(parent: HTMLElement, view: RenderView): RendererInstance | null {
         const instance = this.findInstance(view);
@@ -14,9 +19,47 @@ class RendererManager {
             return null;
         }
 
-        instance.acquire(parent, view);
+        try {
+            instance.acquire(parent, view);
+        } catch (e) {
+            // Don't let this stop the viewer from being set up.
+            console.error("Could not create a WebGL context.", e);
+
+            const idle = this.findIdleRenderer();
+            if (idle) {
+                idle.acquire(parent, view);
+
+                return idle;
+            }
+
+            // The view waits, and is drawn later.
+            this.retryTimer ??= setTimeout(() => {
+                this.retryTimer = null;
+                this.wakeWaiting();
+            }, CREATE_RETRY_MS);
+
+            return null;
+        }
 
         return instance;
+    }
+
+    /** Call back once when a renderer may be available. Returns a function that cancels this. */
+    onceAvailable(callback: () => void): () => void {
+        this.waiting.add(callback);
+
+        return () => this.waiting.delete(callback);
+    }
+
+    private handleRelease = () => {
+        // Views often release and acquire together, so let the visible ones go first.
+        setTimeout(() => this.wakeWaiting());
+    };
+
+    private wakeWaiting() {
+        const callbacks = [...this.waiting];
+        this.waiting.clear();
+        callbacks.forEach((callback) => callback());
     }
 
     releaseAllInstances() {
@@ -49,14 +92,31 @@ class RendererManager {
             return previous;
         }
 
+        // Left behind when its context could not be created.
+        const empty = free.find(r => !r.renderer);
+        if (empty) {
+            return empty;
+        }
+
         if (this.renderers.length < RendererManager.MAX_RENDERERS) {
-            const instance = new RendererInstance(this.renderers.length);
+            const instance = new RendererInstance(this.renderers.length, this.handleRelease);
             this.renderers.push(instance);
 
             return instance;
         }
 
-        return free.sort((a, b) => a.lastUsedAt - b.lastUsedAt)[0] ?? null;
+        return this.leastRecentlyUsed(free);
+    }
+
+    /** A free instance that has a working context already. */
+    private findIdleRenderer(): RendererInstance | null {
+        return this.leastRecentlyUsed(this.renderers.filter(
+            r => !r.isActive && r.renderer && !r.renderer.getContext().isContextLost()
+        ));
+    }
+
+    private leastRecentlyUsed(instances: RendererInstance[]): RendererInstance | null {
+        return instances.sort((a, b) => a.lastUsedAt - b.lastUsedAt)[0] ?? null;
     }
 }
 

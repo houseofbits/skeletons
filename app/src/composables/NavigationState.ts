@@ -21,12 +21,13 @@ export function useNavigationState() {
         title.value = value;
     }
 
-    function getTitle() {
+    /** Returns a translation key, so the title follows language changes and reloaded texts. */
+    function getTitle(): string | null {
         if (isAnimationActive.value && animationTitle.value) {
             return animationTitle.value;
         }
 
-        return title;
+        return title.value;
     }
 
     function resetNavigationState() {

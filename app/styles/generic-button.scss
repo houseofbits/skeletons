@@ -70,7 +70,23 @@ $color-ghost-hover-bg: rgba(0,0,0,0.04);
     color: $color-on-secondary;
     border-color: transparent;
 
-    &:hover { background-color: $color-secondary-hover; }
+    &:hover, &.is-selected { background-color: $color-secondary-hover; }
+}
+
+// Buttons joined into one, for choosing between options.
+.btn-group {
+    display: inline-flex;
+
+    & > .btn:not(:first-child) {
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+        border-left-color: rgba(255, 255, 255, 0.35);
+    }
+
+    & > .btn:not(:last-child) {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+    }
 }
 
 .btn-ghost {

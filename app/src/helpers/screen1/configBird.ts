@@ -49,6 +49,7 @@ export default {
         },
     ],
     animationComponent: ViewerOwl,
+    animationAssets: ['owlNeckScene', 'owlNeck'],
     animationTitle: 'bird.owl_neck_animation_title',    
     animationPlaceholderUrl: '/img/owl-animation-thumb.png',
 } as const;

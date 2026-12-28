@@ -229,9 +229,13 @@ watch(
   () => props.isActive,
   (newVal) => {
     setRotationIconActive(newVal);
-  },
-  { immediate: true }
+  }
 );
+
+// The state is shared, so mounting while inactive must not reset it for another animation.
+if (props.isActive) {
+  setRotationIconActive(true);
+}
 
 watch(
   () => props.isVisible,

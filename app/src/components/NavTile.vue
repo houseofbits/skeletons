@@ -1,13 +1,14 @@
 <template>
     <div class="tile" :class="outerClass">
         <slot></slot>
-        <div class="title">{{ title }}</div>
+        <div class="title">{{ translate(title) }}</div>
     </div>
 </template>
 
 <script setup lang="ts">
 import { computed, watch } from 'vue';
 import { useNavigationState } from "../composables/NavigationState";
+import { translate } from "@src/composables/Language";
 const { setTitle} = useNavigationState();
 
 const props = defineProps<{
@@ -16,6 +17,7 @@ const props = defineProps<{
     height: string | number;
     left: string | number;
     top: string | number;
+    /** Translation key. */
     title: string;
 }>();
 

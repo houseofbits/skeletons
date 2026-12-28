@@ -61,6 +61,7 @@ export default {
         },                        
     ],
     animationComponent: ViewerShark,
+    animationAssets: ['sharkScene', 'sharkJaw'],
     animationTitle: 'fish.shark_jaws_animation_title',    
     animationPlaceholderUrl: '/img/shark-jaw-thumb.png',
 } as const;

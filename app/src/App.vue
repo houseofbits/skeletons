@@ -1,21 +1,28 @@
 <template>
-  <div v-if="ScenePreloadService.ready.value" class="relative content-1080p">
+  <div v-if="ScenePreloadService.ready.value && areTranslationsReady" class="relative content-1080p">
     <!-- <RouterView />  -->
     <component v-if="currentComponent" :is="currentComponent" />
     <NavBar />
+    <div v-if="isLogVisible" class="log-window log-overlay">
+      <p class="loader-title">
+        Skeletal Anatomy ({{ currentRouteName }}) {{ pkg.version }}
+      </p>
+      <LogOutput class="log-overlay-output" />
+    </div>
   </div>
   <div v-else class="relative content-1080p">
     <p class="loader-title">
       Skeletal Anatomy ({{ currentRouteName }}) {{ pkg.version }}
     </p>
 
-    <p class="loader-progress">{{ ScenePreloadService.progress }}%</p>
+    <p class="loader-progress">
+      {{ ScenePreloadService.progress }}%
+      <span v-if="ScenePreloadService.retrying.value || language.isRetryingTranslations()" class="loader-error">
+        Some files could not be loaded. Trying again...
+      </span>
+    </p>
 
-    <div class="log-window" ref="terminal">
-      <div v-for="(line, i) in ScenePreloadService.logs.value" :key="i">
-        {{ line }}
-      </div>
-    </div>
+    <LogOutput class="log-window" />
   </div>
   <div class="relative rows">
     <div>
@@ -24,32 +31,42 @@
       <a href="index.html?screen3" class="btn btn-primary mr">Ribas un ekstremitātes</a>
       <!-- <a href="animation" class="btn btn-primary mr">Animation test</a> -->
 
-      <div class="btn btn-secondary mr" @click="language.selectLanguage(Language.LV)">
-        LV
+      <div class="btn-group mr">
+        <div
+          v-for="lang in [Language.LV, Language.EN]"
+          :key="lang"
+          class="btn btn-secondary"
+          :class="{ 'is-selected': language.selectedLanguage.value === lang }"
+          @click="language.selectLanguage(lang)"
+        >
+          {{ lang.toUpperCase() }}
+        </div>
       </div>
-      <div class="btn btn-secondary mr" @click="language.selectLanguage(Language.EN)">
-        EN
-      </div>
+      <ToggleSwitch v-model="isLogVisible" class="switch">Show log</ToggleSwitch>
+      <ToggleSwitch v-model="showAllActivePoints" class="switch">Show all points</ToggleSwitch>
+      <ToggleSwitch v-model="isPerfVisible" class="switch">Show statistics</ToggleSwitch>
+      <div @click="reloadTranslations" class="btn btn-primary mr">Reload translations</div>
     </div>
     <!-- <div v-if="isDev"> -->
     <div>
       <a href="index.html?animation" class="btn btn-primary mr">Model preview</a>
       <a href="index.html?clips" class="btn btn-primary mr">Animation clips</a>
     </div>
-    <div>
-      <div @click="reloadTranslations" class="btn btn-primary mr">Reload translations</div>
-    </div>    
   </div>
 </template>
 
 <script setup lang="ts">
 import TimeoutService from "@src/services/TimeoutService";
-import { onMounted, type Component, ref, markRaw, watch, nextTick } from "vue";
+import PerfMonitor from "@src/services/PerfMonitor";
+import { useActivePointDebug } from "@src/composables/ActivePointDebug";
+import { computed, onMounted, type Component, ref, markRaw } from "vue";
 import { useLanguage } from "@src/composables/Language";
 import { Language } from "@src/services/TranslationsService";
 import NavBar from "@src/components/NavBar.vue";
+import ToggleSwitch from "@src/components/ToggleSwitch.vue";
+import LogOutput from "@src/components/LogOutput.vue";
 import ScenePreloadService, {
-  type Models,
+  type ScreenAssets,
 } from "@src/services/ScenePreloadService";
 import pkg from "../../package.json";
 import { useNavigationState } from "@src/composables/NavigationState";
@@ -71,11 +88,17 @@ const { resetNavigationState } = useNavigationState();
 const language = useLanguage();
 const currentComponent = ref<Component | null>(null);
 const currentRouteName = ref<string | null>(null);
-const terminal = ref<null | HTMLElement>(null);
+const areTranslationsReady = ref(false);
+const isLogVisible = ref(false);
+const { showAllActivePoints, resetActivePointDebug } = useActivePointDebug();
+const isPerfVisible = computed({
+  get: () => PerfMonitor.enabled.value,
+  set: (isOn) => PerfMonitor.setEnabled(isOn),
+});
 
 interface ViewDef {
   name: string;
-  assets: Models;
+  assets: ScreenAssets;
   view: Component;
 }
 
@@ -122,7 +145,7 @@ onMounted(async () => {
 
   const viewDef = getViewDef(window.location.href);
   currentRouteName.value = viewDef?.name ?? null;
-  const assets = viewDef?.assets ?? [];
+  const assets = viewDef?.assets ?? { critical: [], animations: [], background: [] };
   if (viewDef?.view) {
     currentComponent.value = markRaw(viewDef?.view);
   }
@@ -132,6 +155,11 @@ onMounted(async () => {
   TimeoutService.registerCallback((timeout: boolean) => {
     if (timeout) {
       resetNavigationState();
+      language.selectLanguage(Language.LV);
+      // Don't leave these on for visitors, unless the URL asks for them.
+      isLogVisible.value = false;
+      resetActivePointDebug();
+      PerfMonitor.reset();
     }
   });
 
@@ -143,23 +171,12 @@ onMounted(async () => {
       "translations/screen3.json",
     ])
     .then(() => {
-      console.log("Translations loaded");
+      areTranslationsReady.value = true;
     })
     .catch((e: Error) => {
       console.error("Failed to load translations:", e.message);
     });
 });
-
-watch(
-  () => ScenePreloadService.logs.value,
-  async () => {
-    await nextTick();
-    if (terminal.value) {
-      terminal.value.scrollTop = terminal.value.scrollHeight;
-    }
-  },
-  { deep: true }
-);
 </script>
 
 <style scoped>
@@ -169,6 +186,10 @@ watch(
 
 .btn {
   margin-top: 8px;
+}
+
+.switch {
+  margin: 8px 16px 0 8px;
 }
 
 .loader-title {
@@ -186,22 +207,38 @@ watch(
   margin-top: 8px;
 }
 
+.loader-error {
+  color: rgb(255, 120, 120);
+}
+
 .log-window {
   position: absolute;
   top: 120px;
   bottom: 0;
   left: 0;
   right: 0;
-  overflow-y: auto;
-  color: rgb(255, 255, 255);
-  padding: 8px;
-  font-family: monospace;
-  font-size: 12px;
-  border-radius: 4px;
+}
+
+.log-overlay {
+  z-index: 9000;
+  display: flex;
+  flex-direction: column;
+  background: rgba(7, 7, 7, 0.85);
+}
+
+.log-overlay-output {
+  flex: 1;
+  min-height: 0;
 }
 
 .rows {
   display: flex;
   flex-direction: column;
+}
+
+.rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 </style>

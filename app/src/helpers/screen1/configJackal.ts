@@ -54,6 +54,7 @@ export default {
         },
     ],
     animationComponent: ViewerCat,
+    animationAssets: ['catScene', 'catFall'],
     animationTitle: 'jackal.spine_animation_title',    
     animationPlaceholderUrl: '/img/cat-animation-thumb.png',
     activePoints: [

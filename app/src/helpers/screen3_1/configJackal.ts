@@ -39,6 +39,7 @@ export default {
         },
     ],
     animationComponent: ViewerDog,
+    animationAssets: ['dogScene', 'dogBreathing'],
     animationTitle: 'jackal.dog_animation_title',
     animationPlaceholderUrl: '/img/3_1_dog.png',
     activePoints: [

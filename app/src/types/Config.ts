@@ -19,6 +19,8 @@ export default interface Config {
     pivot: Vector;
     hilightedBones: HilightedBones[];
     animationComponent: Component | null;
+    /** Keys of the models `animationComponent` needs before it can be mounted. */
+    animationAssets: readonly string[];
     animationTitle: string | null;
     animationProps: Record<string, any> | null;
     animationPlaceholderUrl: string | null;
