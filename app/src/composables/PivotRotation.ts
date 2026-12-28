@@ -63,6 +63,10 @@ export default function usePivotRotation(domElement: HTMLBaseElement) {
     }
   }
 
+  // When the page is selected, Firefox drags the selected canvas, which cancels the pointer and
+  // stops the rotation.
+  domElement.addEventListener("dragstart", (e) => e.preventDefault());
+
   window.addEventListener("pointerup", stopDragging);
   window.addEventListener("pointercancel", stopDragging);
 
